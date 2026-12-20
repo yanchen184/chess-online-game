@@ -71,3 +71,18 @@ export {
   isPlayerTurn,
   getPlayerColor
 } from './utils';
+// One full move: legality, notation, history and outcome
+export { IllegalMoveError, initialPosition, isLegalMove, legalTargets, opposite, playMove } from './play';
+
+// Chess clock
+export {
+  TIME_CONTROLS,
+  TIME_CONTROL_IDS,
+  clockAfterMove,
+  createClock,
+  isFlagged,
+  remainingMs,
+  startClock,
+  stopClock,
+  timeoutOutcome
+} from './clock';
