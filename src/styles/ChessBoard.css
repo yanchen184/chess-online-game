@@ -191,8 +191,25 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  border: none;
+  background: transparent;
+  color: inherit;
+  padding: 0;
   border-radius: 5px;
   margin: 0 5px;
+}
+
+.promotion-cancel {
+  margin-top: 16px;
+  min-height: 44px;
+  min-width: 120px;
+  padding: 0 20px;
+  border: 1px solid #c9b8a4;
+  border-radius: 8px;
+  background: #fff;
+  color: #3b2a1e;
+  font-size: 1rem;
+  cursor: pointer;
 }
 
 .promotion-option:hover {
@@ -215,8 +232,8 @@
   
   .promotion-option {
     font-size: 2rem;
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
   }
 }
 .chess-square.in-check::before {

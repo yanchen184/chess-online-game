@@ -41,8 +41,9 @@
 
 #### Scenario: 投降（MATCH-06）
 
-- **WHEN** 一方投降
-- **THEN** 對手獲勝
+- **WHEN** 一方按「投降」
+- **THEN** 按鈕區換成「確定投降？」與「取消」「投降」兩鈕（`src/pages/Game.js:262`）；按取消對局不變
+- **AND** 按確認後對手獲勝
 
 #### Scenario: 投降訊息（MATCH-17）
 
@@ -63,6 +64,17 @@
 
 - **WHEN** 提和後有人走棋
 - **THEN** 提議清除，提議者仍可投降
+
+#### Scenario: 對手拒絕和棋（MATCH-28）
+
+- **WHEN** 對手拒絕我方的和棋提議
+- **THEN** 提議者看到「對手拒絕了和棋」，8 秒後消失（`src/pages/Game.js:20`、`src/pages/Game.js:238`）
+- **AND** 提議因有人走棋而清除時不顯示
+
+#### Scenario: 將軍提示（MATCH-29）
+
+- **WHEN** 最後一步將軍
+- **THEN** 被將軍方看到「將軍！請應將」，將軍方看到「將軍！」（`src/pages/Game.js:212`）
 
 ### Requirement: 終局面板與再來一局
 
@@ -119,6 +131,11 @@
 - **WHEN** 走 f3、e5、g4、Qh4
 - **THEN** 伺服器存的 notation 為 `f3, e5, g4, Qh4#`，「着法記錄」顯示同樣內容
 
+#### Scenario: 連線狀態（MATCH-30）
+
+- **WHEN** 即時連線建立或重連
+- **THEN** 頂列顯示「連線中…」，收到 ready 後顯示「已連線」（`src/api.js:157`、`src/api.js:178`、`src/pages/Game.js:175`）
+
 #### Scenario: 連不上伺服器（MATCH-11）
 
 - **WHEN** 送出棋步時連不上對局伺服器
@@ -167,6 +184,11 @@
 - **WHEN** 對局的 `boardPositions` 是舊版的 `{ board, enPassantTarget }` 物件陣列
 - **THEN** 仍可繼續走棋，紀錄轉成局面鍵並延續三次重複判定
 
+#### Scenario: 升變取消（MATCH-31）
+
+- **WHEN** 升變選單出現後按「取消」
+- **THEN** 選單關閉、棋步不送出、棋盤不變，可重新走（`src/components/ChessBoard.js:178`）
+
 #### Scenario: 從畫面升變（MATCH-25）
 
 - **WHEN** 黑方把兵走到第一排
@@ -205,8 +227,11 @@
 | MATCH-25 | 從畫面升變 | 通過 |
 | MATCH-26 | 再來一局 | 通過（另見 `server/test/api.test.js`；`e2e/lobby_match.py` 正式站實測） |
 | MATCH-27 | 勝負面板 | 通過 |
+| MATCH-28 | 對手拒絕和棋 | 通過 |
+| MATCH-29 | 將軍提示 | 通過 |
+| MATCH-30 | 連線狀態 | 通過（只測「已連線」；「連線中…」讀碼得出） |
+| MATCH-31 | 升變取消 | 通過 |
 
 讀碼得出、未寫成測試：
 
-- 升變視窗沒有取消。
 - `moves`、`notation` 隨每步增長，對局存檔沒有上限保護。

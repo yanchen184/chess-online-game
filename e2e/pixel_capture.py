@@ -4,11 +4,13 @@
 環境變數：
   CHESS_BASE_URL  西洋棋網址（預設 https://chess.yanchen.app/）
   LOBBY_ORIGIN    大廳網址（預設 https://game.yanchen.app）
-  E2E_MING_EMAIL/PASSWORD、E2E_HUA_EMAIL/PASSWORD  兩個既有大廳帳號（必填）
+  LIVE_ACCOUNTS_FILE  JSON 帳號檔 {"a": {email,password}, "b": {...}}，有設時優先使用
+  E2E_MING_EMAIL/PASSWORD、E2E_HUA_EMAIL/PASSWORD  兩個既有大廳帳號（沒設 LIVE_ACCOUNTS_FILE 時必填）
   LOCAL_BUILD     設成 build 目錄時，網頁靜態檔改由本機 build 提供，/api 與 /media 仍走 CHESS_BASE_URL
   PIXEL_STAGES    設成 entry 時只截進入畫面並印出主要區塊的位置與尺寸（px），沒有收到邀請時由第二個帳號建一局邀請第一個帳號
 截圖會遮蓋暱稱、玩家代碼與 email 欄位。
 """
+import json
 import mimetypes
 import os
 import re
@@ -31,10 +33,17 @@ SQUARE_JS = """(pos) => {
   return labels('rank').indexOf(pos[1]) * 8 + labels('file').indexOf(pos[0]);
 }"""
 PRIVATE = ["nav li span", "[data-testid=player-code]", ".player-name", ".game-header h2",
-           ".current-turn", "[data-testid=game-card] h3", ".chat-message .sender", "input[type=email]"]
+           ".current-turn", "[data-testid=game-card] h3", ".chat-message .sender", "input[type=email]", "#avatar"]
+
+
+ACCOUNTS_FILE = os.environ.get("LIVE_ACCOUNTS_FILE")
+LIVE_ACCOUNTS = json.loads(Path(ACCOUNTS_FILE).read_text(encoding="utf-8")) if ACCOUNTS_FILE else None
+LIVE_KEYS = {"MING": "a", "HUA": "b"}
 
 
 def account(key):
+    if LIVE_ACCOUNTS:
+        return {field: LIVE_ACCOUNTS[LIVE_KEYS[key]][field] for field in ("email", "password")}
     return {"email": os.environ[f"E2E_{key}_EMAIL"], "password": os.environ[f"E2E_{key}_PASSWORD"]}
 
 

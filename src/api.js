@@ -136,10 +136,11 @@ const socketUrl = () => {
 /**
  * 即時推送連線：連上後送 auth，gameId 有值時再送 watch。斷線會自動重連。
  * onMessage 收到伺服器訊息：ready、game、games-changed、spectators、error。
- * @param {{gameId?: string, onMessage: (message: object) => void}} options
+ * onStatus 收到連線狀態：connecting（連線或重連中）、online（伺服器回 ready）。
+ * @param {{gameId?: string, onMessage: (message: object) => void, onStatus?: (status: 'connecting'|'online') => void}} options
  * @returns {() => void} 關閉連線
  */
-export function openRealtime({ gameId, onMessage }) {
+export function openRealtime({ gameId, onMessage, onStatus = () => {} }) {
   let socket = null;
   let closed = false;
   let retryMs = RECONNECT_MIN_MS;
@@ -153,6 +154,7 @@ export function openRealtime({ gameId, onMessage }) {
 
   async function connect() {
     if (closed) return;
+    onStatus('connecting');
     try {
       if (!currentToken()) await ensureSession();
     } catch (error) {
@@ -173,12 +175,15 @@ export function openRealtime({ gameId, onMessage }) {
       }
       if (message.type === 'ready') {
         retryMs = RECONNECT_MIN_MS;
+        onStatus('online');
         if (gameId) socket.send(JSON.stringify({ type: 'watch', gameId }));
       }
       onMessage(message);
     };
     socket.onclose = (event) => {
       socket = null;
+      if (closed) return;
+      onStatus('connecting');
       if (event.code === 4401) writeToken(null);
       scheduleReconnect();
     };

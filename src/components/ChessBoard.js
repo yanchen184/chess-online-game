@@ -13,6 +13,8 @@ import {
 } from '../utils/chess';
 import '../styles/ChessBoard.css';
 
+const PROMOTION_NAMES = { queen: '后', rook: '城堡', bishop: '主教', knight: '騎士' };
+
 /**
  * ChessBoard component displays the chess board and handles piece movement.
  * @param {Object} props - Component props
@@ -173,6 +175,12 @@ const ChessBoard = ({
     makeMove(promotionPending.from, promotionPending.to, pieceType);
   };
   
+  const cancelPromotion = () => {
+    setPromotionPending(null);
+    setSelectedSquare(null);
+    setValidMoves([]);
+  };
+
   // Render promotion selection UI
   const renderPromotionOptions = () => {
     if (!promotionPending) return null;
@@ -183,19 +191,24 @@ const ChessBoard = ({
     
     return (
       <div className="promotion-overlay">
-        <div className="promotion-modal">
-          <div className="promotion-title">選擇升變棋子</div>
+        <div className="promotion-modal" role="dialog" aria-modal="true" aria-labelledby="promotion-title">
+          <div className="promotion-title" id="promotion-title">選擇升變棋子</div>
           <div className="promotion-options">
             {pieceTypes.map(type => (
-              <div 
-                key={type} 
+              <button
+                key={type}
+                type="button"
                 className="promotion-option"
+                aria-label={PROMOTION_NAMES[type]}
                 onClick={() => handlePromotion(type)}
               >
                 {getPieceSymbol(type, color)}
-              </div>
+              </button>
             ))}
           </div>
+          <button type="button" className="promotion-cancel" onClick={cancelPromotion}>
+            取消
+          </button>
         </div>
       </div>
     );

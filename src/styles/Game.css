@@ -251,6 +251,73 @@
   transform: scale(0.97);
 }
 
+/* ---------- 連線狀態、將軍、提和被拒、投降確認 ---------- */
+.connection-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  color: var(--wood-ink-soft);
+}
+
+.connection-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c9a227;
+}
+
+.connection-status.is-online .connection-dot {
+  background: var(--wood-win);
+}
+
+.check-alert {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fcf1ee;
+  border: 1px solid #e3b9ae;
+  color: var(--wood-loss);
+  font-weight: 700;
+}
+
+.draw-declined-notice {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fbf3e4;
+  border: 1px solid #e6cf9f;
+  color: var(--wood-accent);
+  font-weight: 600;
+}
+
+.resign-confirm {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.resign-confirm-text {
+  font-weight: 700;
+  color: var(--wood-loss);
+}
+
+.resign-cancel-button {
+  min-height: var(--tap);
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--wood-card);
+  color: var(--wood-ink);
+  border: 1px solid #cdbfa8;
+}
+
 button:disabled,
 .result-primary:disabled {
   opacity: 0.55;
