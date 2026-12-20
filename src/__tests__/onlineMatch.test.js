@@ -94,10 +94,17 @@ describe('對局流程', () => {
     expect(black.ui.getByRole('heading', { name: '和棋' })).toBeInTheDocument();
   });
 
-  test('MATCH-06 投降後由對手獲勝', async () => {
+  test('MATCH-06 投降要再確認一次，取消就不投降，確認後由對手獲勝', async () => {
     const { id } = await startGame();
     const white = await openGamePage(ALICE, id, Game);
     fireEvent.click(white.ui.getByText('投降'));
+    expect(white.ui.getByText('確定投降？')).toBeInTheDocument();
+    fireEvent.click(white.ui.getByText('取消'));
+    await settle();
+    expect(readGame(id).status).toBe('active');
+    expect(white.ui.queryByText('確定投降？')).toBeNull();
+    fireEvent.click(white.ui.getByText('投降'));
+    fireEvent.click(within(white.ui.getByRole('group', { name: '確定投降？' })).getByText('投降'));
     await waitFor(() => expect(readGame(id)).toMatchObject({ status: 'completed', winner: 'black', winReason: 'Resignation' }));
   });
 
@@ -172,6 +179,39 @@ describe('對局回歸', () => {
     expect(white.ui.getByText('提出和棋')).toBeInTheDocument();
   });
 
+  test('MATCH-28 對手拒絕和棋時，提議者的狀態卡顯示「對手拒絕了和棋」；有人走棋清掉提議時不顯示', async () => {
+    const { id, bob } = await startGame();
+    const white = await openGamePage(ALICE, id, Game);
+    fireEvent.click(white.ui.getByText('提出和棋'));
+    await white.ui.findByText('已提出和棋');
+    await bob(`/api/games/${id}/draw`, { method: 'POST', body: { action: 'decline' } });
+    expect(await white.ui.findByTestId('draw-declined')).toHaveTextContent('對手拒絕了和棋');
+
+    fireEvent.click(white.ui.getByText('提出和棋'));
+    await white.ui.findByText('已提出和棋');
+    expect(white.ui.queryByTestId('draw-declined')).toBeNull();
+    await play(id, white, 'e2', 'e4');
+    expect(white.ui.queryByTestId('draw-declined')).toBeNull();
+  });
+
+  test('MATCH-29 被將軍的一方看到「將軍！請應將」，將軍方看到「將軍！」', async () => {
+    const { id, alice } = await startGame();
+    const black = await openGamePage(BOB, id, Game);
+    expect(black.ui.queryByTestId('check-alert')).toBeNull();
+    await remoteMove(alice, id, 'e2', 'e4');
+    await play(id, black, 'f7', 'f6');
+    await remoteMove(alice, id, 'd1', 'h5');
+    await waitFor(() => expect(black.ui.getByTestId('check-alert')).toHaveTextContent(/^將軍！請應將$/));
+    const white = await openGamePage(ALICE, id, Game);
+    expect(white.ui.getByTestId('check-alert')).toHaveTextContent(/^將軍！$/);
+  });
+
+  test('MATCH-30 即時連線就緒後頂列顯示「已連線」', async () => {
+    const { id } = await startGame();
+    const white = await openGamePage(ALICE, id, Game);
+    await waitFor(() => expect(white.ui.getByTestId('connection-status')).toHaveTextContent('已連線'));
+  });
+
   test('MATCH-17 投降的聊天室系統訊息寫出投降方', async () => {
     const { id, alice } = await startGame();
     const black = await openGamePage(BOB, id, Game);
@@ -224,6 +264,21 @@ describe('受邀者與升變', () => {
     const stranger = await openGamePage(CAROL, id, Game);
     expect(await stranger.ui.findByText('觀眾 (1)')).toBeInTheDocument();
     expect(stranger.container.querySelector('.black-player')).not.toHaveTextContent('受邀尚未加入');
+  });
+
+  test('MATCH-31 升變選單按取消：選單關閉、棋步沒送出，仍可重新走', async () => {
+    const { id } = await startGame({ board: boardOf({ a1: 'K', h8: 'k', b2: 'p', h2: 'P' }), boardPositions: [], currentTurn: 'black' });
+    const black = await openGamePage(BOB, id, Game);
+    clickMove(black, 'b2', 'b1');
+    const dialog = black.ui.getByRole('dialog', { name: '選擇升變棋子' });
+    expect(within(dialog).getByRole('button', { name: '騎士' })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }));
+    expect(black.ui.queryByText('選擇升變棋子')).toBeNull();
+    await settle();
+    expect(readGame(id).moves).toHaveLength(0);
+    expect(pieceAt(readGame(id).board, 'b2')).toMatchObject({ type: 'pawn', color: 'black' });
+    clickMove(black, 'b2', 'b1');
+    expect(black.ui.getByText('選擇升變棋子')).toBeInTheDocument();
   });
 
   test('MATCH-25 黑方從畫面升變為后並將軍，白方看到新棋子與輪到自己', async () => {

@@ -17,16 +17,47 @@ import {
 } from '../services/GameService';
 import '../styles/Game.css';
 
+const DRAW_DECLINED_MS = 8000;
+const CONNECTION_TEXT = { online: '已連線', connecting: '連線中…' };
+
+const colorOf = (game, uid) => {
+  if (!game || !uid) return null;
+  if (game.whitePlayer.uid === uid) return 'white';
+  return game.blackPlayer.uid === uid ? 'black' : null;
+};
+
 const Game = () => {
   const { gameId } = useParams();
   const { currentUser } = useAuth();
   const navigate = useNavigate();
-  const { game, messages, spectators, loading, error, applyGame } = useGameRoom(gameId);
+  const { game, messages, spectators, loading, error, connection, applyGame } = useGameRoom(gameId);
 
   const [actionError, setActionError] = useState(null);
   const [showChat, setShowChat] = useState(false);
   const [rematchBusy, setRematchBusy] = useState(false);
+  const [confirmResign, setConfirmResign] = useState(false);
+  const [drawDeclined, setDrawDeclined] = useState(false);
   const chatRef = useRef(null);
+  const myOfferRef = useRef(false);
+  const uid = currentUser?.uid;
+
+  // 我提出的和棋被撤掉、且最新一則系統訊息是拒絕和棋，就是對手拒絕；有人走棋清掉提議時最新訊息是走棋。
+  useEffect(() => {
+    const color = colorOf(game, uid);
+    const offerPending = Boolean(color && game?.drawOfferBy === color);
+    const lastSystem = messages.filter(({ isSystem }) => isSystem).at(-1);
+    if (myOfferRef.current && !offerPending && game?.status === 'active' && lastSystem?.type === 'draw-declined') {
+      setDrawDeclined(true);
+    }
+    if (offerPending || game?.status !== 'active') setDrawDeclined(false);
+    myOfferRef.current = offerPending;
+  }, [game, messages, uid]);
+
+  useEffect(() => {
+    if (!drawDeclined) return undefined;
+    const timer = setTimeout(() => setDrawDeclined(false), DRAW_DECLINED_MS);
+    return () => clearTimeout(timer);
+  }, [drawDeclined]);
 
   const runAction = async (action, failure) => {
     if (!game || !currentUser) return;
@@ -44,7 +75,10 @@ const Game = () => {
   const handleMove = (from, to, piece, newBoard, moveInfo) =>
     runAction(() => makeChessMove(gameId, { from, to, promotionPiece: moveInfo?.promotionPiece }), '無法走這步');
 
-  const handleResign = () => runAction(() => resignGame(gameId), '無法投降');
+  const handleResign = () => {
+    setConfirmResign(false);
+    return runAction(() => resignGame(gameId), '無法投降');
+  };
 
   // 對手已提和就接受，否則提出和棋
   const handleDrawOffer = () => {
@@ -138,6 +172,10 @@ const Game = () => {
     <div className="game-page">
       <div className="game-header">
         <h2>{game.white} vs {game.black}</h2>
+        <span className={`connection-status is-${connection}`} role="status" data-testid="connection-status">
+          <span className="connection-dot" aria-hidden="true" />
+          {CONNECTION_TEXT[connection]}
+        </span>
         <button className="back-button" onClick={handleBack}>
           回對局列表
         </button>
@@ -165,10 +203,17 @@ const Game = () => {
         <aside className="side-column">
           <div className="game-status card">
             {game.status === 'active' ? (
-              <div className="current-turn">
-                {game.currentTurn === 'white' ? game.white : game.black} 的回合
-                {myColor === game.currentTurn && <span className="your-turn"> (你的回合)</span>}
-              </div>
+              <>
+                <div className="current-turn">
+                  {game.currentTurn === 'white' ? game.white : game.black} 的回合
+                  {myColor === game.currentTurn && <span className="your-turn"> (你的回合)</span>}
+                </div>
+                {game.lastMove?.isCheck && (
+                  <div className="check-alert" role="alert" data-testid="check-alert">
+                    {myColor === game.currentTurn ? '將軍！請應將' : '將軍！'}
+                  </div>
+                )}
+              </>
             ) : game.status === 'waiting' ? (
               <div className="waiting-status">
                 {isInvited ? (
@@ -188,6 +233,9 @@ const Game = () => {
                 onOpenRematch={() => navigate(`/games/${game.rematchId}`)}
                 onBack={handleBack}
               />
+            )}
+            {game.status === 'active' && drawDeclined && (
+              <div className="draw-declined-notice" role="status" data-testid="draw-declined">對手拒絕了和棋</div>
             )}
             {actionError && (
               <div className="action-error" role="alert">{actionError}</div>
@@ -210,7 +258,15 @@ const Game = () => {
                     {offeredDraw ? '已提出和棋' : '提出和棋'}
                   </button>
                 )}
-                <button className="resign-button" onClick={handleResign}>投降</button>
+                {confirmResign ? (
+                  <div className="resign-confirm" role="group" aria-label="確定投降？">
+                    <span className="resign-confirm-text">確定投降？</span>
+                    <button className="resign-cancel-button" onClick={() => setConfirmResign(false)}>取消</button>
+                    <button className="resign-button resign-confirm-button" onClick={handleResign}>投降</button>
+                  </div>
+                ) : (
+                  <button className="resign-button" onClick={() => setConfirmResign(true)}>投降</button>
+                )}
               </div>
             )}
           </div>

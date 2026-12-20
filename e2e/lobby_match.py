@@ -9,7 +9,11 @@
   E2E_MING_EMAIL、E2E_HUA_EMAIL  兩個都有設時改用這兩個既有大廳帳號登入，不註冊
   E2E_MING_PASSWORD、E2E_HUA_PASSWORD  各帳號自己的密碼（未設時用 LOBBY_PASSWORD）
   E2E_MING_NAME、E2E_HUA_NAME  各帳號在大廳的暱稱（未設時用「棋士阿明」「棋士小華」）
+  LIVE_ACCOUNTS_FILE  JSON 帳號檔 {"a": {email,password,name}, "b": {...}}，有設時優先使用，不註冊
+  BROWSER  chromium（預設）、firefox 或 webkit
 沒設既有帳號時，腳本會在大廳註冊兩個 e2e-*@example.test 帳號。
+CHESS_BASE_URL 是 https 時，從大廳首頁的西洋棋卡片「開始遊戲」進入。
+截圖遮蓋暱稱、玩家代碼、對局標題與聊天發言者；results.json 不記帳號資料。
 """
 import base64
 import json
@@ -31,8 +35,19 @@ CHESS_URL = re.compile(r"#/chess/[A-Za-z0-9_-]+$")
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "e2e-output")
 OUT.mkdir(parents=True, exist_ok=True)
 STAMP = str(int(time.time()))
-EXISTING = bool(os.environ.get("E2E_MING_EMAIL") and os.environ.get("E2E_HUA_EMAIL"))
-def account(key, default_name):
+ENGINE = os.environ.get("BROWSER", "chromium")
+ACCOUNTS_FILE = os.environ.get("LIVE_ACCOUNTS_FILE")
+LIVE_ACCOUNTS = json.loads(Path(ACCOUNTS_FILE).read_text(encoding="utf-8")) if ACCOUNTS_FILE else None
+EXISTING = bool(LIVE_ACCOUNTS or (os.environ.get("E2E_MING_EMAIL") and os.environ.get("E2E_HUA_EMAIL")))
+FROM_LOBBY_CARD = BASE.startswith("https://")
+MASK = "#7a6a5a"
+PRIVATE = ["nav li span", "[data-testid=player-code]", ".player-name", ".game-header h2", ".current-turn",
+           "[data-testid=game-card] h3", ".chat-message .sender", "input[type=email]", "#avatar"]
+
+
+def account(key, default_name, live_key):
+    if LIVE_ACCOUNTS:
+        return {field: LIVE_ACCOUNTS[live_key][field] for field in ("name", "email", "password")}
     return {
         "name": os.environ.get(f"E2E_{key}_NAME") or default_name,
         "email": os.environ.get(f"E2E_{key}_EMAIL") or f"e2e-{key.lower()}-{STAMP}@example.test",
@@ -40,10 +55,12 @@ def account(key, default_name):
     }
 
 
-MING = account("MING", "棋士阿明")
-HUA = account("HUA", "棋士小華")
+MING = account("MING", "棋士阿明", "a")
+HUA = account("HUA", "棋士小華", "b")
 results = []
 pages = {}
+console_errors = []
+failed_requests = []
 
 
 def check(name, fn):
@@ -60,7 +77,15 @@ def check(name, fn):
 
 
 def shot(page, name):
-    page.screenshot(path=str(OUT / f"{name}.png"), full_page=True)
+    page.screenshot(path=str(OUT / f"{name}.png"), full_page=True,
+                    mask=[page.locator(s) for s in PRIVATE], mask_color=MASK)
+
+
+def watch(page, label):
+    page.on("pageerror", lambda e: console_errors.append(f"{label} pageerror: {e}"))
+    page.on("console", lambda msg: msg.type == "error" and console_errors.append(f"{label} console: {msg.text}"))
+    page.on("requestfailed", lambda r: failed_requests.append(f"{label} {r.method} {r.url} {r.failure}"))
+    page.on("response", lambda r: r.status >= 500 and failed_requests.append(f"{label} {r.status} {r.url}"))
 
 
 def no_overflow(page):
@@ -117,22 +142,40 @@ def lobby_ticket(page, audience):
 
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel="chrome")
+    browser = getattr(p, ENGINE).launch()
     desk = browser.new_context(viewport={"width": 1440, "height": 900})
-    phone = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=3,
-                                is_mobile=True, has_touch=True)
-    d = pages["desk"] = desk.new_page()
-    m = pages["phone"] = phone.new_page()
-    errors = []
+    phone_opts = {"viewport": {"width": 390, "height": 844}, "device_scale_factor": 3, "has_touch": True}
+    if ENGINE != "firefox":
+        phone_opts["is_mobile"] = True
+    phone = browser.new_context(**phone_opts)
     tickets = {"desk": [], "phone": []}
-    for label, pg in pages.items():
-        pg.on("pageerror", lambda e, label=label: errors.append(f"{label}: {e}"))
-        capture_tickets(pg, tickets[label])
     codes = {}
     game = {}
 
+    def open_chess(context, label, prefix):
+        page = context.new_page()
+        watch(page, label)
+        if not FROM_LOBBY_CARD:
+            page.goto(BASE)
+            return page
+        page.goto(LOBBY + "/")
+        card = page.locator("a.btn-play[data-game=chess]")
+        expect(card).to_have_attribute("href", BASE)
+        card.scroll_into_view_if_needed()
+        shot(page, f"{prefix}-00-lobby-card")
+        with context.expect_page() as popup:
+            card.click()
+        chess = popup.value
+        watch(chess, label)
+        page.close()
+        return chess
+
+    d = pages["desk"] = open_chess(desk, "desk", "desk")
+    m = pages["phone"] = open_chess(phone, "phone", "phone")
+    for label, pg in pages.items():
+        capture_tickets(pg, tickets[label])
+
     def lobby_login(page, user, prefix, store):
-        page.goto(BASE)
         expect(page.get_by_role("heading", name="登入西洋棋對戰")).to_be_visible(timeout=20000)
         assert page.url.endswith("#/login"), page.url
         shot(page, f"{prefix}-01-chess-login")
@@ -275,11 +318,15 @@ with sync_playwright() as p:
     check("小華按「再來一局」→ 新局小華執白先走；阿明看到「前往再戰對局」進入同一局，e4 雙方同步", step_rematch)
 
     def step_resign():
+        expect(d.get_by_test_id("connection-status")).to_have_text("已連線", timeout=15000)
         d.locator(".resign-button").click()
+        expect(d.locator(".resign-confirm-text")).to_have_text("確定投降？")
+        shot(d, "desk-07b-resign-confirm-1440")
+        d.locator(".resign-confirm-button").click()
         expect(d.locator(".result-panel .result-title")).to_have_text("你輸了", timeout=15000)
         expect(m.locator(".result-panel .result-title")).to_have_text("你贏了", timeout=15000)
         expect(m.locator(".result-panel .result-reason")).to_have_text("投降・白方勝")
-    check("再戰局阿明投降：雙方面板同步，原因「投降・白方勝」", step_resign)
+    check("再戰局阿明按投降→出現「確定投降？」→確認：雙方面板同步，原因「投降・白方勝」", step_resign)
 
     def step_back():
         d.locator(".game-header").get_by_role("button", name="回對局列表").click()
@@ -307,11 +354,12 @@ with sync_playwright() as p:
     check("雙方登出：回登入頁、大廳 session 清掉、本機 token 清掉", step_logout)
 
     def step_no_errors():
-        assert not errors, errors
-    check("頁面沒有未捕捉的 JS 錯誤", step_no_errors)
+        assert not console_errors and not failed_requests, (console_errors, failed_requests)
+    check("console 錯誤 0、失敗請求 0", step_no_errors)
     browser.close()
 
-summary = {"codes": codes, "gameId": game.get("id"), "rematchId": game.get("rematchId"), "results": results}
+summary = {"browser": ENGINE, "base": BASE, "fromLobbyCard": FROM_LOBBY_CARD, "consoleErrors": console_errors,
+           "failedRequests": failed_requests, "results": results}
 (OUT / "results.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
 print(json.dumps(summary, ensure_ascii=False))
 print(f"{sum(r['ok'] for r in results)}/{len(results)} passed")

@@ -4,7 +4,7 @@ import { getGame } from '../services/GameService';
 
 /**
  * 一局的即時狀態：先用 REST 讀一次，之後由 WebSocket 推送對局、聊天與觀眾名單。
- * applyGame 讓操作的回應立即更新畫面，不必等推送。
+ * applyGame 讓操作的回應立即更新畫面，不必等推送。connection 為 connecting 或 online。
  * @param {string} gameId
  */
 export function useGameRoom(gameId) {
@@ -13,6 +13,7 @@ export function useGameRoom(gameId) {
   const [spectators, setSpectators] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [connection, setConnection] = useState('connecting');
 
   useEffect(() => {
     if (!gameId) return undefined;
@@ -35,6 +36,9 @@ export function useGameRoom(gameId) {
 
     const close = openRealtime({
       gameId,
+      onStatus: (status) => {
+        if (active) setConnection(status);
+      },
       onMessage: (message) => {
         if (!active) return;
         if (message.type === 'game' && message.game?.id === gameId) {
@@ -56,5 +60,5 @@ export function useGameRoom(gameId) {
     if (next) setGame((current) => (!current || next.updatedAt >= current.updatedAt ? next : current));
   }, []);
 
-  return { game, messages, spectators, loading, error, applyGame };
+  return { game, messages, spectators, loading, error, connection, applyGame };
 }
