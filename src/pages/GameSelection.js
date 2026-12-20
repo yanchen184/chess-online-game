@@ -1,8 +1,39 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { createGame, parseInvite } from '../services/GameService';
+import { LEVELS, LEVEL_IDS } from '../engine/levels';
+import { TIME_CONTROLS, TIME_CONTROL_IDS } from '../utils/chess';
+import { aiGamePath } from './aiGameParams';
 import '../styles/GameSelection.css';
+
+const COLOR_CHOICES = [
+  { id: 'white', label: '執白（先走）' },
+  { id: 'black', label: '執黑' },
+];
+
+/** 一組單選按鈕：用 aria-pressed 標示目前選到哪個，手機好點。 */
+const ChoiceGroup = ({ legend, name, options, value, onChange }) => (
+  <fieldset className="choice-group" data-testid={`choice-${name}`}>
+    <legend>{legend}</legend>
+    <div className="choice-options">
+      {options.map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          className={`choice-option ${value === option.id ? 'selected' : ''}`}
+          aria-pressed={value === option.id}
+          onClick={() => onChange(option.id)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  </fieldset>
+);
+
+const TIME_CHOICES = TIME_CONTROL_IDS.map((id) => ({ id, label: TIME_CONTROLS[id].label }));
+const LEVEL_CHOICES = LEVEL_IDS.map((id) => ({ id, label: LEVELS[id].label }));
 
 /**
  * GameSelection component for selecting game type and creating a new game
@@ -10,8 +41,13 @@ import '../styles/GameSelection.css';
 const GameSelection = () => {
   const { currentUser } = useAuth();
   const navigate = useNavigate();
-  
+  const [searchParams] = useSearchParams();
+
   const [selectedGame, setSelectedGame] = useState('chess');
+  const [mode, setMode] = useState(searchParams.get('mode') === 'ai' ? 'ai' : 'online');
+  const [level, setLevel] = useState('easy');
+  const [playerColor, setPlayerColor] = useState('white');
+  const [timeControl, setTimeControl] = useState('none');
   const [opponentCode, setOpponentCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -55,7 +91,7 @@ const GameSelection = () => {
     try {
       setLoading(true);
       setError('');
-      const game = await createGame(selectedGame, opponent);
+      const game = await createGame(selectedGame, opponent, selectedGame === 'chess' ? timeControl : 'none');
       navigate(`/games/${game.id}`);
     } catch (err) {
       setError(`建立對局失敗：${err.message}`);
@@ -64,6 +100,13 @@ const GameSelection = () => {
     }
   };
   
+  const handleStartAi = (e) => {
+    e.preventDefault();
+    navigate(aiGamePath({ level, color: playerColor, timeControl }));
+  };
+
+  const isAi = selectedGame === 'chess' && mode === 'ai';
+
   const handleCancel = () => {
     navigate('/games');
   };
@@ -88,6 +131,41 @@ const GameSelection = () => {
         ))}
       </div>
       
+      {selectedGame === 'chess' && (
+        <div className="mode-switch" role="group" aria-label="對局模式">
+          <button
+            type="button"
+            className={`mode-option ${mode === 'online' ? 'selected' : ''}`}
+            aria-pressed={mode === 'online'}
+            onClick={() => setMode('online')}
+          >
+            線上對戰
+          </button>
+          <button
+            type="button"
+            className={`mode-option ${mode === 'ai' ? 'selected' : ''}`}
+            aria-pressed={mode === 'ai'}
+            onClick={() => setMode('ai')}
+          >
+            對電腦
+          </button>
+        </div>
+      )}
+
+      {isAi ? (
+        <div className="create-game-form">
+          <h3>對電腦</h3>
+          <form onSubmit={handleStartAi}>
+            <ChoiceGroup legend="難度" name="level" options={LEVEL_CHOICES} value={level} onChange={setLevel} />
+            <ChoiceGroup legend="執子" name="color" options={COLOR_CHOICES} value={playerColor} onChange={setPlayerColor} />
+            <ChoiceGroup legend="棋鐘" name="time" options={TIME_CHOICES} value={timeControl} onChange={setTimeControl} />
+            <div className="form-actions">
+              <button type="button" className="cancel-button" onClick={handleCancel}>取消</button>
+              <button type="submit" className="create-button">開始對局</button>
+            </div>
+          </form>
+        </div>
+      ) : (
       <div className="create-game-form">
         <h3>邀請對手</h3>
         <form onSubmit={handleCreateGame}>
@@ -104,6 +182,10 @@ const GameSelection = () => {
             />
           </div>
           
+          {selectedGame === 'chess' && (
+            <ChoiceGroup legend="棋鐘" name="time" options={TIME_CHOICES} value={timeControl} onChange={setTimeControl} />
+          )}
+
           {error && <div className="error-message">{error}</div>}
           
           <div className="form-actions">
@@ -125,6 +207,7 @@ const GameSelection = () => {
           </div>
         </form>
       </div>
+      )}
     </div>
   );
 };

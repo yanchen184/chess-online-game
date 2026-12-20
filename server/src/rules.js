@@ -3,24 +3,22 @@
  * 全部是純函式，輸入目前的對局與已驗證的玩家，回傳新的對局與要寫進聊天的系統訊息；不合法時丟 GameError。
  */
 import {
-  applyMove,
-  calculatePieceMoves,
-  checkGameOutcome,
-  getPieceAtPosition,
-  initialBoardSetup,
-  isInCheck,
-  normalizePositionHistory,
-  positionKey,
-  PROMOTION_PIECES,
-  wouldMoveResultInCheck,
+  clockAfterMove,
+  createClock,
+  IllegalMoveError,
+  initialPosition,
+  isFlagged,
+  playMove,
+  startClock,
+  stopClock,
+  TIME_CONTROL_IDS,
+  timeoutOutcome,
 } from '../../src/utils/chess/index.js';
-import { toAlgebraic } from '../../src/utils/chess/notation.js';
 
 export const GAME_TYPES = ['chess', '1a2b'];
 export const MAX_GUESSES = 10;
 export const MAX_MESSAGE_LENGTH = 300;
 const PLAYER_CODE_PATTERN = /^[A-Za-z0-9-]{1,64}$/;
-const SQUARE_PATTERN = /^[a-h][1-8]$/;
 
 export class GameError extends Error {
   constructor(status, message) {
@@ -39,8 +37,9 @@ export const OPPONENT_NAME = '對手';
  * player 是驗證過的 { uid, displayName }；invitedUid 是對手的玩家代碼（大廳帳號 id）；
  * invitedName 是對手登入過時記下的大廳顯示名稱，沒有就用 OPPONENT_NAME。
  */
-export function createGame({ id, gameType, invitedUid, invitedName, player, now }) {
+export function createGame({ id, gameType, invitedUid, invitedName, player, now, timeControl = 'none' }) {
   if (!GAME_TYPES.includes(gameType)) throw new GameError(400, '不支援的遊戲類型');
+  if (!TIME_CONTROL_IDS.includes(timeControl)) throw new GameError(400, '不支援的棋鐘設定');
   const invited = typeof invitedUid === 'string' ? invitedUid.trim() : '';
   if (!PLAYER_CODE_PATTERN.test(invited)) throw new GameError(400, '請輸入有效的對手玩家代碼');
   if (invited === player.uid) throw new GameError(400, '不能邀請自己');
@@ -61,20 +60,16 @@ export function createGame({ id, gameType, invitedUid, invitedName, player, now 
   if (gameType === '1a2b') {
     return { ...base, currentTurn: 'player2', guesses: [], maxGuesses: MAX_GUESSES, remainingGuesses: MAX_GUESSES, secretNumber: null };
   }
-  const board = initialBoardSetup();
   return {
     ...base,
     white: player.displayName,
     black: opponentName,
     whitePlayer: seat(player),
     blackPlayer: { uid: null, displayName: opponentName },
-    board,
-    currentTurn: 'white',
+    ...initialPosition(),
     drawOfferBy: null,
-    moves: [],
-    notation: [],
-    boardPositions: [positionKey(board, 'white')],
-    lastMove: null,
+    timeControl,
+    clock: createClock(timeControl),
   };
 }
 
@@ -103,7 +98,9 @@ export function joinGame(game, player, now) {
   if (game.invitedUid !== player.uid) throw new GameError(403, '你不是這局的受邀玩家');
   const joined = seat(player);
   const next = { ...game, status: 'active', player2: joined, updatedAt: now };
-  if (game.gameType === 'chess') return { game: { ...next, blackPlayer: joined, black: player.displayName }, events: [] };
+  if (game.gameType === 'chess') {
+    return { game: { ...next, blackPlayer: joined, black: player.displayName, clock: startClock(game.clock ?? null, now) }, events: [] };
+  }
   return { game: next, events: [] };
 }
 
@@ -123,61 +120,69 @@ function requireActiveChess(game, uid) {
   return color;
 }
 
-const isLegalMove = (board, from, to, piece, lastMove) =>
-  calculatePieceMoves(board, from, piece, lastMove)
-    .filter((target) => !wouldMoveResultInCheck(board, from, target, piece.color, lastMove))
-    .includes(to);
-
 const resultText = (game, winner) => (winner === 'draw' ? '和棋' : `${nameOf(game, winner)} 獲勝`);
 
-/** 棋盤、記譜與勝負都依存檔局面重算，不採用用戶端的結果。 */
-export function makeMove(game, uid, { from, to, promotionPiece } = {}, now) {
+/** 輪到的一方時間用完：結束對局。 */
+function finishOnTime(game, now) {
+  const flagged = game.currentTurn;
+  const { winner, reason } = timeoutOutcome(game.board, flagged);
+  return {
+    game: {
+      ...game,
+      status: 'completed',
+      winner,
+      winReason: reason,
+      drawOfferBy: null,
+      clock: { ...game.clock, [flagged]: 0, turnStartedAt: null },
+      updatedAt: now,
+    },
+    events: [{ type: 'game-result', result: resultText(game, winner), reason }],
+  };
+}
+
+/** 棋盤、記譜與勝負都依存檔局面重算，不採用用戶端的結果。走棋時已超時就改判超時。 */
+export function makeMove(game, uid, request = {}, now) {
   const color = requireActiveChess(game, uid);
   if (color !== game.currentTurn) throw new GameError(409, '還沒輪到你');
-  if (!SQUARE_PATTERN.test(from ?? '') || !SQUARE_PATTERN.test(to ?? '')) throw new GameError(400, '棋步格式錯誤');
-  if (promotionPiece != null && !PROMOTION_PIECES.includes(promotionPiece)) throw new GameError(400, '升變棋子不合法');
-  const piece = getPieceAtPosition(game.board, from);
-  if (!piece || piece.color !== color || !isLegalMove(game.board, from, to, piece, game.lastMove)) {
-    throw new GameError(400, '不合法的棋步');
+  if (isFlagged(game.clock ?? null, game.currentTurn, now)) return finishOnTime(game, now);
+
+  let result;
+  try {
+    result = playMove(game, request, { playerId: uid, timestamp: new Date(now).toISOString() });
+  } catch (error) {
+    if (error instanceof IllegalMoveError) throw new GameError(400, error.message);
+    throw error;
   }
-
-  const { board, moveInfo } = applyMove(game.board, from, to, game.lastMove, promotionPiece || 'queen');
-  const nextTurn = color === 'white' ? 'black' : 'white';
-  const move = {
-    ...moveInfo,
-    piece: { type: piece.type, color: piece.color },
-    isCheck: isInCheck(board, nextTurn),
-    playerId: uid,
-    timestamp: new Date(now).toISOString(),
-  };
-  const moves = [...game.moves, move];
-  const boardPositions = [...normalizePositionHistory(game.boardPositions), positionKey(board, nextTurn, move)];
-  const outcome = checkGameOutcome(board, nextTurn, move, moves, boardPositions);
-  const isCheckmate = outcome?.reason === 'Checkmate';
-  const notation = toAlgebraic(move, { isCheck: move.isCheck, isCheckmate }, game.board, game.lastMove);
-
+  const { notationText, outcome, ...position } = result;
+  const movedClock = clockAfterMove(game.clock ?? null, color, now);
   const next = {
     ...game,
-    board,
-    currentTurn: nextTurn,
-    lastMove: { ...move, isCheckmate },
-    moves,
-    notation: [...game.notation, notation],
-    boardPositions,
+    ...position,
+    clock: outcome ? stopClock(movedClock, position.currentTurn, now) : movedClock,
     drawOfferBy: null,
     updatedAt: now,
     ...(outcome ? { status: 'completed', winner: outcome.winner, winReason: outcome.reason } : {}),
   };
-  const events = [{ type: 'move', player: nameOf(game, color), move: notation }];
+  const events = [{ type: 'move', player: nameOf(game, color), move: notationText }];
   if (outcome) events.push({ type: 'game-result', result: resultText(game, outcome.winner), reason: outcome.reason });
   return { game: next, events };
 }
+
+/** 任一方宣告輪到的一方超時；伺服器用自己的時間確認後才判。 */
+export function claimTimeout(game, uid, now) {
+  requireActiveChess(game, uid);
+  if (!isFlagged(game.clock ?? null, game.currentTurn, now)) throw new GameError(409, '時間還沒用完');
+  return finishOnTime(game, now);
+}
+
+/** 對局結束時停表，畫面停在終局那一刻的剩餘時間。 */
+const stopped = (game, now) => ({ clock: stopClock(game.clock ?? null, game.currentTurn, now) });
 
 export function resign(game, uid, now) {
   const color = requireActiveChess(game, uid);
   const winner = color === 'white' ? 'black' : 'white';
   return {
-    game: { ...game, status: 'completed', winner, winReason: 'Resignation', drawOfferBy: null, updatedAt: now },
+    game: { ...game, ...stopped(game, now), status: 'completed', winner, winReason: 'Resignation', drawOfferBy: null, updatedAt: now },
     events: [
       { type: 'resignation', player: nameOf(game, color) },
       { type: 'game-result', result: resultText(game, winner), reason: 'Resignation' },
@@ -198,7 +203,7 @@ export function draw(game, uid, action, now) {
   if (!opponentOffered) throw new GameError(409, '對手沒有提出和棋');
   if (action === 'accept') {
     return {
-      game: { ...game, status: 'completed', winner: 'draw', winReason: 'Agreement', drawOfferBy: null, updatedAt: now },
+      game: { ...game, ...stopped(game, now), status: 'completed', winner: 'draw', winReason: 'Agreement', drawOfferBy: null, updatedAt: now },
       events: [{ type: 'draw-accepted', player }, { type: 'game-result', result: '和棋', reason: 'Agreement' }],
     };
   }
@@ -290,7 +295,7 @@ export function rematch(game, uid, { id, now }) {
 
   const self = color === 'white' ? game.whitePlayer : game.blackPlayer;
   const opponent = color === 'white' ? game.blackPlayer : game.whitePlayer;
-  const board = initialBoardSetup();
+  const timeControl = game.timeControl ?? 'none';
   const next = {
     id,
     gameType: 'chess',
@@ -306,13 +311,10 @@ export function rematch(game, uid, { id, now }) {
     black: game.white,
     whitePlayer: seat(game.blackPlayer),
     blackPlayer: seat(game.whitePlayer),
-    board,
-    currentTurn: 'white',
+    ...initialPosition(),
     drawOfferBy: null,
-    moves: [],
-    notation: [],
-    boardPositions: [positionKey(board, 'white')],
-    lastMove: null,
+    timeControl,
+    clock: startClock(createClock(timeControl), now),
     rematchOf: game.id,
   };
   return {

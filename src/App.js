@@ -5,6 +5,7 @@ import { getGame } from './services/GameService';
 import Login from './pages/Login';
 import Games from './pages/Games';
 import Game from './pages/Game';
+import AiGame from './pages/AiGame';
 import Game1A2B from './pages/Game1A2B';
 import GameSelection from './pages/GameSelection';
 import Profile from './pages/Profile';
@@ -51,6 +52,7 @@ const App = () => (
         <Route path="/games" element={<PrivateRoute><Games /></PrivateRoute>} />
         <Route path="/games/new" element={<PrivateRoute><GameSelection /></PrivateRoute>} />
         <Route path="/games/:gameId" element={<PrivateRoute><GameTypeRouter /></PrivateRoute>} />
+        <Route path="/ai" element={<PrivateRoute><AiGame /></PrivateRoute>} />
         <Route path="/chess/:gameId" element={<PrivateRoute><Game /></PrivateRoute>} />
         <Route path="/1a2b/:gameId" element={<PrivateRoute><Game1A2B /></PrivateRoute>} />
         <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />

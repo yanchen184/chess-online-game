@@ -3,6 +3,7 @@ import {
   GameError,
   OPPONENT_NAME,
   chatMessage,
+  claimTimeout,
   createGame,
   draw,
   gameView,
@@ -245,5 +246,35 @@ describe('聊天', () => {
     expect(chatMessage(started('1a2b'), bob, 'hi').playerStatus).toBe('player2');
     expectError(() => chatMessage(game, alice, '   '), 400);
     expectError(() => chatMessage(game, alice, 'x'.repeat(301)), 400);
+  });
+});
+
+describe('棋鐘', () => {
+  const timed = (timeControl) =>
+    joinGame(createGame({ id: 'g1', gameType: 'chess', invitedUid: 'bob', player: alice, now: 0, timeControl }), bob, 1_000).game;
+
+  it('不支援的棋鐘設定拒絕建局；無限不建棋鐘', () => {
+    expectError(() => createGame({ id: 'g1', gameType: 'chess', invitedUid: 'bob', player: alice, now: 0, timeControl: '1+0' }), 400);
+    expect(timed('none').clock).toBeNull();
+  });
+
+  it('5+3：走一步扣掉用掉的時間再加 3 秒', () => {
+    const { game } = makeMove(timed('5+3'), 'alice', { from: 'e2', to: 'e4' }, 11_000);
+    expect(game.clock).toMatchObject({ white: 300_000 - 10_000 + 3_000, black: 300_000, turnStartedAt: 11_000 });
+  });
+
+  it('時間還沒用完時宣告超時被拒；用完後任一方宣告，輪到的一方判負', () => {
+    const game = timed('10+0');
+    expectError(() => claimTimeout(game, 'bob', 1_000 + 599_000), 409);
+    const { game: ended, events } = claimTimeout(game, 'bob', 1_000 + 600_000);
+    expect(ended).toMatchObject({ status: 'completed', winner: 'black', winReason: 'Timeout' });
+    expect(ended.clock.white).toBe(0);
+    expect(events).toEqual([{ type: 'game-result', result: '鮑伯 獲勝', reason: 'Timeout' }]);
+  });
+
+  it('超時後才送出的棋步不算，直接判超時', () => {
+    const { game } = makeMove(timed('10+0'), 'alice', { from: 'e2', to: 'e4' }, 1_000 + 600_001);
+    expect(game).toMatchObject({ status: 'completed', winner: 'black', winReason: 'Timeout' });
+    expect(game.moves ?? []).toHaveLength(0);
   });
 });

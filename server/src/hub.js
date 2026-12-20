@@ -7,6 +7,7 @@ import { CLOCK_SKEW_SECONDS } from './lobbyTicket.js';
 import {
   GameError,
   chatMessage,
+  claimTimeout,
   createGame,
   draw,
   gameView,
@@ -76,6 +77,9 @@ const nameKey = (uid) => `name:${uid}`;
  * notify(change) 在對局或聊天變動寫入後被呼叫並等待完成：{ gameId, uids }，uids 是要重新整理對局列表的玩家。
  */
 export function createHub({ storage, now = () => Date.now(), newId = () => crypto.randomUUID(), randomInt = cryptoRandomInt, notify = () => {} }) {
+  /** serverTime 讓用戶端用伺服器時間換算棋鐘，不受本機時鐘誤差影響。 */
+  const view = (game) => ({ ...gameView(game), serverTime: now() });
+
   /** 每張票證只能用一次：jti 記到票證過期為止（驗票已拒絕過期票證）。 */
   async function consumeTicket(ticket) {
     if (!ticket || typeof ticket.id !== 'string' || typeof ticket.expiresAt !== 'number') {
@@ -153,14 +157,14 @@ export function createHub({ storage, now = () => Date.now(), newId = () => crypt
     await appendMessages(game.id, events.map((event) => ({ isSystem: true, ...event })));
     const uids = [game.player1.uid, game.player2.uid ?? previous.invitedUid].filter(Boolean);
     await notify({ gameId: game.id, uids });
-    return json(200, { game: gameView(game) });
+    return json(200, { game: view(game) });
   }
 
   /** 新局寫進雙方的對局列表；舊局記下 rematchId，讓對手頁面也看得到新局入口。 */
   async function startRematch(player, game, at) {
     const transition = rematch(game, player.uid, { id: newId(), now: at });
     if (!transition.rematch) {
-      return json(200, { game: gameView(await loadGame(game.rematchId)) });
+      return json(200, { game: view(await loadGame(game.rematchId)) });
     }
     const next = transition.rematch;
     await storage.put(gameKey(next.id), next);
@@ -168,7 +172,7 @@ export function createHub({ storage, now = () => Date.now(), newId = () => crypt
     await addToUser(next.player2.uid, next.id);
     await saveTransition(game, transition);
     await notify({ gameId: next.id, uids: [next.player1.uid, next.player2.uid] });
-    return json(201, { game: gameView(next) });
+    return json(201, { game: view(next) });
   }
 
   async function listGames(player) {
@@ -184,6 +188,7 @@ export function createHub({ storage, now = () => Date.now(), newId = () => crypt
     const at = now();
     if (action === 'join') return saveTransition(game, joinGame(game, player, at));
     if (action === 'resign') return saveTransition(game, resign(game, player.uid, at));
+    if (action === 'timeout') return saveTransition(game, claimTimeout(game, player.uid, at));
     if (action === 'rematch') return startRematch(player, game, at);
     const body = await readBody(request);
     if (action === 'move') return saveTransition(game, makeMove(game, player.uid, body, at));
@@ -191,7 +196,7 @@ export function createHub({ storage, now = () => Date.now(), newId = () => crypt
     if (action === 'guess') {
       const transition = guessNumber(game, player.uid, body.guess, { now: at, randomInt });
       await saveTransition(game, transition);
-      return json(200, { game: gameView(transition.game), result: transition.result });
+      return json(200, { game: view(transition.game), result: transition.result });
     }
     if (action === 'messages') {
       await appendMessages(game.id, [chatMessage(game, player, body.text)]);
@@ -216,12 +221,13 @@ export function createHub({ storage, now = () => Date.now(), newId = () => crypt
         const body = await readBody(request);
         const invitedUid = typeof body.opponent === 'string' ? body.opponent.trim() : '';
         const invitedName = invitedUid ? await storage.get(nameKey(invitedUid)) : undefined;
-        const game = createGame({ id: newId(), gameType: body.gameType, invitedUid, invitedName, player, now: now() });
+        const timeControl = body.timeControl ?? 'none';
+        const game = createGame({ id: newId(), gameType: body.gameType, invitedUid, invitedName, player, now: now(), timeControl });
         await storage.put(gameKey(game.id), game);
         await addToUser(player.uid, game.id);
         await addToUser(game.invitedUid, game.id);
         await notify({ gameId: game.id, uids: [player.uid, game.invitedUid] });
-        return json(201, { game: gameView(game) });
+        return json(201, { game: view(game) });
       }
 
       if (parts.length === 3 && method === 'POST') {
@@ -230,7 +236,7 @@ export function createHub({ storage, now = () => Date.now(), newId = () => crypt
       const game = await loadGame(parts[1]);
       if (parts.length === 2 && method === 'GET') {
         const messages = (await storage.get(messagesKey(game.id))) ?? [];
-        return json(200, { game: gameView(game), messages });
+        return json(200, { game: view(game), messages });
       }
       return errorResponse(404, '找不到這個 API');
     } catch (error) {
@@ -244,7 +250,7 @@ export function createHub({ storage, now = () => Date.now(), newId = () => crypt
     const game = await storage.get(gameKey(gameId));
     if (!game) return null;
     const messages = (await storage.get(messagesKey(gameId))) ?? [];
-    return { game: gameView(game), messages };
+    return { game: view(game), messages };
   }
 
   /** 刪掉過期的 session。 */

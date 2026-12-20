@@ -94,32 +94,30 @@
   align-items: start;
 }
 
+/* 棋盤與上下玩家列同寬；桌機依視窗高度縮放，讓兩條玩家列都在畫面內 */
 .board-column {
+  --board-size: min(calc(100vh - 280px), 720px);
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.board-column > * {
+  width: min(100%, var(--board-size));
+}
+
+.time-control-note {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--wood-ink-soft);
+  text-align: right;
 }
 
 .board-column .chess-board-container {
-  margin: 0 0 0 auto;
-  max-width: min(calc(100vh - 205px), 775px);
-}
-
-@media (min-width: 901px) {
-  .board-column .rank-labels {
-    left: -42px;
-  }
-
-  .board-column .file-labels {
-    bottom: -42px;
-  }
-
-  .board-column .file-label,
-  .board-column .rank-label {
-    width: 28px;
-    height: 36px;
-    font-size: 1.75rem;
-    font-weight: 500;
-    color: var(--wood-ink);
-  }
+  margin: 0;
+  max-width: none;
 }
 
 .side-column {
@@ -542,12 +540,9 @@ button:disabled,
   }
 
   .board-column {
-    padding-left: 10px;
-  }
-
-  .board-column .chess-board-container {
-    margin: 0 auto 24px;
-    max-width: calc(100% - 38px);
+    --board-size: 100%;
+    align-items: center;
+    gap: 8px;
   }
 
   .result-icon {

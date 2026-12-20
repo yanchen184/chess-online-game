@@ -6,7 +6,10 @@ import ChessBoard from '../components/ChessBoard';
 import GameChat from '../components/GameChat';
 import SpectatorsList from '../components/SpectatorsList';
 import GameResultPanel from '../components/GameResultPanel';
+import PlayerStrip, { useTicker } from '../components/PlayerStrip';
+import { remainingMs, TIME_CONTROLS } from '../utils/chess';
 import {
+  claimTimeout,
   joinGame,
   makeChessMove,
   resignGame,
@@ -18,6 +21,7 @@ import {
 import '../styles/Game.css';
 
 const DRAW_DECLINED_MS = 8000;
+const TIMEOUT_RETRY_MS = 1000;
 const CONNECTION_TEXT = { online: '已連線', connecting: '連線中…' };
 
 const colorOf = (game, uid) => {
@@ -39,7 +43,38 @@ const Game = () => {
   const [drawDeclined, setDrawDeclined] = useState(false);
   const chatRef = useRef(null);
   const myOfferRef = useRef(false);
+  const clockOffsetRef = useRef(0);
   const uid = currentUser?.uid;
+
+  // 棋鐘用伺服器時間換算，避免本機時鐘不準。
+  useEffect(() => {
+    if (game?.serverTime) clockOffsetRef.current = game.serverTime - Date.now();
+  }, [game?.serverTime, game?.updatedAt]);
+
+  const clockRunning = Boolean(game?.clock?.turnStartedAt && game.status === 'active');
+  const now = useTicker(clockRunning) + clockOffsetRef.current;
+  const clockOf = (color) => (game?.clock ? remainingMs(game.clock, color, game.currentTurn, now) : null);
+  const flagged = clockRunning && clockOf(game.currentTurn) <= 0;
+
+  // 輪到的一方時間用完：雙方任一方都可以宣告，伺服器以自己的時間判定。
+  useEffect(() => {
+    if (!flagged || !colorOf(game, uid)) return undefined;
+    let cancelled = false;
+    let timer;
+    const claim = async () => {
+      try {
+        const next = await claimTimeout(gameId);
+        if (!cancelled) applyGame(next);
+      } catch {
+        if (!cancelled) timer = setTimeout(claim, TIMEOUT_RETRY_MS);
+      }
+    };
+    timer = setTimeout(claim, 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [flagged, gameId, uid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 我提出的和棋被撤掉、且最新一則系統訊息是拒絕和棋，就是對手拒絕；有人走棋清掉提議時最新訊息是走棋。
   useEffect(() => {
@@ -72,8 +107,7 @@ const Game = () => {
   const handleJoin = () => runAction(() => joinGame(gameId), '無法加入對局');
 
   // ChessBoard 算出的 newBoard 只用於畫面；伺服器依存檔局面重算棋盤與勝負。
-  const handleMove = (from, to, piece, newBoard, moveInfo) =>
-    runAction(() => makeChessMove(gameId, { from, to, promotionPiece: moveInfo?.promotionPiece }), '無法走這步');
+  const handleMove = (move) => runAction(() => makeChessMove(gameId, move), '無法走這步');
 
   const handleResign = () => {
     setConfirmResign(false);
@@ -153,6 +187,19 @@ const Game = () => {
   
   const myColor = isWhitePlayer ? 'white' : isBlackPlayer ? 'black' : null;
   const notation = game.notation || [];
+  const bottomColor = myColor || 'white';
+  const topColor = bottomColor === 'white' ? 'black' : 'white';
+  const strip = (color) => (
+    <PlayerStrip
+      color={color}
+      name={color === 'white' ? game.white : game.black}
+      isMe={myColor === color}
+      isTurn={game.status === 'active' && game.currentTurn === color}
+      clockMs={clockOf(color)}
+      status={myColor === color ? '輪到你' : ''}
+    />
+  );
+  const timeControlLabel = TIME_CONTROLS[game.timeControl ?? 'none']?.label;
   const moveRows = Array.from({ length: Math.ceil(notation.length / 2) }, (_, i) => notation.slice(i * 2, i * 2 + 2));
   const playerRow = (color, name, isMe) => (
     <div className={`player-info ${color}-player ${game.status === 'active' && game.currentTurn === color ? 'is-turn' : ''}`}>
@@ -189,15 +236,19 @@ const Game = () => {
 
       <div className="game-layout">
         <div className="board-column">
+          {strip(topColor)}
           <ChessBoard
             board={game.board}
             currentTurn={game.currentTurn}
-            onMove={handleMove}
-            userId={currentUser?.uid}
-            game={game}
             lastMove={game.lastMove}
-            moveHistory={game.moves || []}
+            playerColor={myColor}
+            canPlay={game.status === 'active' && myColor === game.currentTurn && !flagged}
+            onMove={handleMove}
           />
+          {strip(bottomColor)}
+          {game.gameType === 'chess' && timeControlLabel && (
+            <p className="time-control-note">棋鐘：{timeControlLabel}</p>
+          )}
         </div>
 
         <aside className="side-column">

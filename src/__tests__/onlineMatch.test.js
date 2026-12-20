@@ -45,11 +45,11 @@ describe('對局流程', () => {
     await play(id, white, 'e2', 'e4');
     expect(white.container.querySelector('.your-turn')).toBeNull();
     await remoteMove(bob, id, 'e7', 'e5');
-    await waitFor(() => expect(squareOf(white.container, 'e5')).toHaveTextContent('♟'));
+    await waitFor(() => expect(squareOf(white.container, 'e5').querySelector('[data-piece="black-pawn"]')).not.toBeNull());
     expect(white.container.querySelector('.your-turn')).not.toBeNull();
 
     const black = await openGamePage(BOB, id, Game);
-    expect(squareOf(black.container, 'e4')).toHaveTextContent('♙');
+    expect(squareOf(black.container, 'e4').querySelector('[data-piece="white-pawn"]')).not.toBeNull();
     expect(black.container.querySelector('.your-turn')).toBeNull();
   });
 
@@ -139,7 +139,7 @@ describe('對局回歸', () => {
     const guest = await openGamePage(CAROL, id, Game);
     await guest.ui.findByText('觀眾 (1)');
     await remoteMove(alice, id, 'e2', 'e4');
-    await waitFor(() => expect(squareOf(guest.container, 'e4')).toHaveTextContent('♙'));
+    await waitFor(() => expect(squareOf(guest.container, 'e4').querySelector('[data-piece="white-pawn"]')).not.toBeNull());
     expect(guest.ui.queryByTestId('crash')).toBeNull();
   });
 
