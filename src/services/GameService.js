@@ -27,10 +27,11 @@ const gamePath = (gameId, action) => `/api/games/${encodeURIComponent(gameId)}${
 /**
  * @param {'chess'|'1a2b'} gameType
  * @param {string} opponent 對手玩家代碼
+ * @param {string} [timeControl] 棋鐘設定（TIME_CONTROLS 的鍵），只用於西洋棋
  * @returns {Promise<Object>} 新建的對局
  */
-export const createGame = async (gameType, opponent) =>
-  (await apiRequest('/api/games', { method: 'POST', body: { gameType, opponent } })).game;
+export const createGame = async (gameType, opponent, timeControl = 'none') =>
+  (await apiRequest('/api/games', { method: 'POST', body: { gameType, opponent, timeControl } })).game;
 
 /** 自己建立、加入或受邀的對局，最近更新的在前。 */
 export const listGames = async () => (await apiRequest('/api/games')).games;
@@ -43,6 +44,9 @@ export const joinGame = async (gameId) => (await apiRequest(gamePath(gameId, 'jo
 /** 棋盤、記譜與勝負由伺服器依存檔局面計算。 */
 export const makeChessMove = async (gameId, { from, to, promotionPiece }) =>
   (await apiRequest(gamePath(gameId, 'move'), { method: 'POST', body: { from, to, promotionPiece } })).game;
+
+/** 輪到的一方時間用完時宣告超時；伺服器時間還沒到會回 409。 */
+export const claimTimeout = async (gameId) => (await apiRequest(gamePath(gameId, 'timeout'), { method: 'POST' })).game;
 
 export const resignGame = async (gameId) => (await apiRequest(gamePath(gameId, 'resign'), { method: 'POST' })).game;
 export const requestRematch = async (gameId) => (await apiRequest(gamePath(gameId, 'rematch'), { method: 'POST' })).game;

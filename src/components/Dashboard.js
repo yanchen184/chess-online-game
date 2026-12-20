@@ -53,12 +53,21 @@ const Dashboard = () => {
     <div className="max-w-[950px] mx-auto text-[#3b2a1e]">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4 sm:mb-6">
         <h1 className="text-[28px] sm:text-[42px] leading-tight font-bold">我的對局</h1>
+        <div className="flex flex-col sm:flex-row gap-3">
+        <Link
+          to="/games/new?mode=ai"
+          data-testid="play-ai-link"
+          className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[48px] px-8 rounded-lg border-2 border-[#4a2f20] bg-white hover:bg-[#f6eee4] text-[#4a2f20] text-lg sm:text-[20px] font-bold"
+        >
+          對電腦
+        </Link>
         <Link
           to="/games/new"
           className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[48px] px-8 rounded-lg bg-[#4a2f20] hover:bg-[#3b2a1e] text-white text-lg sm:text-[20px] font-bold"
         >
           建立新對局
         </Link>
+        </div>
       </div>
 
       <PlayerCodeCard code={currentUser.uid} />

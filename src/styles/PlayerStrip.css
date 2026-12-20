@@ -1,0 +1,71 @@
+.player-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.7);
+  color: #2b1d12;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.player-strip.is-turn {
+  border-color: #16a34a;
+  background: #f0fdf4;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.25);
+}
+
+.strip-swatch {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #1f1a17;
+}
+
+.swatch-white { background: #ffffff; }
+.swatch-black { background: #15110e; }
+
+.strip-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+
+.strip-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.strip-me { font-weight: 400; color: #6b5646; }
+
+.strip-status {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #15803d;
+}
+
+.strip-clock {
+  flex: none;
+  min-width: 76px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #e7dccb;
+  color: #3b2a1e;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.strip-clock.is-running { background: #1f2937; color: #ffffff; }
+.strip-clock.is-low { background: #b91c1c; color: #ffffff; }

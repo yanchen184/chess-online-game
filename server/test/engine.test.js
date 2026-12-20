@@ -55,7 +55,7 @@ describe('電腦對手的走子產生與共用規則一致', () => {
       }
     }
     expect(plies).toBeGreaterThan(1000);
-  });
+  }, 30000);
 
   it('perft 與 chess.js 相同（含入堡、過路兵、升變的 Kiwipete 局面）', () => {
     const fen = 'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1';

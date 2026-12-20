@@ -1,321 +1,162 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  getPieceSymbol,
-  isPlayerTurn,
-  getPlayerColor,
   getPieceAtPosition,
   indicesToPosition,
-  calculatePieceMoves,
-  applyMove,
   isInCheck,
-  wouldMoveResultInCheck,
-  isPromotionMove
+  isPromotionMove,
+  legalTargets,
 } from '../utils/chess';
 import '../styles/ChessBoard.css';
 
-const PROMOTION_NAMES = { queen: '后', rook: '城堡', bishop: '主教', knight: '騎士' };
+const PIECE_NAMES = { king: '王', queen: '后', rook: '城堡', bishop: '主教', knight: '騎士', pawn: '兵' };
+const PROMOTION_TYPES = ['queen', 'rook', 'bishop', 'knight'];
+/** 兩方都用實心字形，白子靠 CSS 填白加深色描邊；U+FE0E 讓手機不換成彩色 emoji。 */
+const GLYPHS = { king: '♚', queen: '♛', rook: '♜', bishop: '♝', knight: '♞', pawn: '♟' };
+const glyphOf = (type) => `${GLYPHS[type]}\uFE0E`;
+const COLOR_NAMES = { white: '白', black: '黑' };
+
+const Piece = ({ piece }) => (
+  <span
+    className={`chess-piece piece-${piece.color}`}
+    data-piece={`${piece.color}-${piece.type}`}
+    aria-hidden="true"
+  >
+    {glyphOf(piece.type)}
+  </span>
+);
 
 /**
- * ChessBoard component displays the chess board and handles piece movement.
- * @param {Object} props - Component props
- * @param {Array} props.board - Array of objects representing the board state
- * @param {string} props.currentTurn - Current turn ('white' or 'black')
- * @param {Function} props.onMove - Callback function when a move is made
- * @param {string} props.userId - Current user ID
- * @param {Object} props.game - Current game object
- * @param {Object} props.lastMove - The last move that was made (for en passant)
- * @param {Array} props.moveHistory - History of all moves made
+ * 西洋棋棋盤：只負責顯示與點選，走子結果由父層決定。
+ * @param {object} props
+ * @param {Array} props.board 64 格局面
+ * @param {'white'|'black'} props.currentTurn 輪到哪一方
+ * @param {object|null} props.lastMove 上一步（過路兵判斷與起訖格高亮）
+ * @param {'white'|'black'|null} props.playerColor 我方顏色；觀戰者為 null（白方在下）
+ * @param {boolean} props.canPlay 現在能不能點選走子
+ * @param {(move: {from: string, to: string, promotionPiece: string|null}) => void} props.onMove
+ * @param {{from: string, to: string}|null} [props.pendingMove] 電腦即將走的步（預告高亮）
  */
-const ChessBoard = ({ 
-  board, 
-  currentTurn, 
-  onMove, 
-  userId, 
-  game, 
-  lastMove = null,
-  moveHistory = [] 
-}) => {
-  const [selectedSquare, setSelectedSquare] = useState(null);
-  const [validMoves, setValidMoves] = useState([]);
-  const [flipped, setFlipped] = useState(false);
-  const [promotionPending, setPromotionPending] = useState(null);
-  
-  const playerColor = getPlayerColor(userId, game);
-  const canPlay = isPlayerTurn(userId, game) && game.status === 'active';
-  
-  // Debug information
+const ChessBoard = ({ board, currentTurn, lastMove = null, playerColor, canPlay, onMove, pendingMove = null }) => {
+  const [selected, setSelected] = useState(null);
+  const [targets, setTargets] = useState([]);
+  const [promotion, setPromotion] = useState(null);
+  const flipped = playerColor === 'black';
+
   useEffect(() => {
-    console.log("Current game state:", {
-      canPlay,
-      playerColor,
-      currentTurn,
-      selectedSquare,
-      validMoves,
-      gameStatus: game.status
-    });
-  }, [canPlay, playerColor, currentTurn, selectedSquare, validMoves, game.status]);
-  
-  // Determine if board should be flipped based on player color
-  useEffect(() => {
-    setFlipped(playerColor === 'black');
-  }, [playerColor]);
-  
-  // Reset selection when turn changes or game ends
-  useEffect(() => {
-    setSelectedSquare(null);
-    setValidMoves([]);
-  }, [currentTurn, game.status]);
-  
-  // When a square is clicked
-  const handleSquareClick = (row, col) => {
-    console.log(`Square clicked: ${row}, ${col}`);
-    console.log(`Can play: ${canPlay}, Game status: ${game.status}`);
-    
-    // Don't allow moves if it's not the player's turn or game is completed
-    if (!canPlay) {
-      console.log("Cannot move - not player's turn or game is completed");
-      return;
-    }
-    
-    // If there's a promotion pending, don't allow clicking on squares
-    if (promotionPending) {
-      return;
-    }
-    
-    const position = indicesToPosition(row, col);
-    const piece = getPieceAtPosition(board, position);
-    
-    console.log(`Position: ${position}, Piece:`, piece);
-    
-    // If a piece is already selected
-    if (selectedSquare) {
-      const selectedPiece = getPieceAtPosition(board, selectedSquare);
-      
-      // If the clicked square is one of the valid moves, make the move
-      if (validMoves.includes(position)) {
-        console.log(`Making move from ${selectedSquare} to ${position}`);
-        
-        // Check if this is a pawn promotion move
-        if (selectedPiece.type === 'pawn' && isPromotionMove(selectedSquare, position, selectedPiece)) {
-          // Set promotion pending to show the promotion selection UI
-          setPromotionPending({ from: selectedSquare, to: position });
-          return;
-        }
-        
-        // Otherwise, make the regular move
-        makeMove(selectedSquare, position);
-        return;
-      }
-      
-      // If clicking on another own piece, select that piece instead
-      if (piece && piece.color === playerColor) {
-        console.log(`Selecting new piece at ${position}`);
-        setSelectedSquare(position);
-        calculateValidMoves(position, piece);
-        return;
-      }
-      
-      // Otherwise, deselect the piece
-      console.log("Deselecting piece");
-      setSelectedSquare(null);
-      setValidMoves([]);
-      return;
-    }
-    
-    // If no piece is selected and the clicked square has a piece of the player's color
-    if (piece && piece.color === playerColor) {
-      console.log(`Selecting piece at ${position}`);
-      setSelectedSquare(position);
-      calculateValidMoves(position, piece);
-    }
-  };
-  
-  // Calculate valid moves for a piece
-  const calculateValidMoves = (position, piece) => {
-    console.log(`Calculating valid moves for ${piece.type} at ${position}`);
-    
-    // Get all potential moves for the piece
-    const potentialMoves = calculatePieceMoves(board, position, piece, lastMove);
-    
-    // Filter out moves that would result in check
-    const legalMoves = potentialMoves.filter(move => 
-      !wouldMoveResultInCheck(board, position, move, piece.color, lastMove)
-    );
-    
-    console.log(`Valid moves:`, legalMoves);
-    setValidMoves(legalMoves);
-  };
-  
-  // Make a move
-  const makeMove = (from, to, promotionPiece = null) => {
-    const piece = getPieceAtPosition(board, from);
-    
-    if (!piece) return;
-    
-    // Apply the move and get new board state
-    const { board: newBoard, moveInfo } = applyMove(board, from, to, lastMove, promotionPiece);
-    
-    // Update check status
-    const opponentColor = piece.color === 'white' ? 'black' : 'white';
-    moveInfo.isCheck = isInCheck(newBoard, opponentColor);
-    
-    // Pass the move to the parent component
-    onMove(from, to, piece, newBoard, moveInfo);
-    
-    // Reset selection
-    setSelectedSquare(null);
-    setValidMoves([]);
-    setPromotionPending(null);
-  };
-  
-  // Handle promotion selection
-  const handlePromotion = (pieceType) => {
-    if (!promotionPending) return;
-    
-    makeMove(promotionPending.from, promotionPending.to, pieceType);
-  };
-  
-  const cancelPromotion = () => {
-    setPromotionPending(null);
-    setSelectedSquare(null);
-    setValidMoves([]);
+    setSelected(null);
+    setTargets([]);
+    setPromotion(null);
+  }, [currentTurn, canPlay]);
+
+  const clearSelection = () => {
+    setSelected(null);
+    setTargets([]);
+    setPromotion(null);
   };
 
-  // Render promotion selection UI
-  const renderPromotionOptions = () => {
-    if (!promotionPending) return null;
-    
-    const promotionPiece = getPieceAtPosition(board, promotionPending.from);
-    const color = promotionPiece.color;
-    const pieceTypes = ['queen', 'rook', 'bishop', 'knight'];
-    
-    return (
-      <div className="promotion-overlay">
-        <div className="promotion-modal" role="dialog" aria-modal="true" aria-labelledby="promotion-title">
-          <div className="promotion-title" id="promotion-title">選擇升變棋子</div>
-          <div className="promotion-options">
-            {pieceTypes.map(type => (
-              <button
-                key={type}
-                type="button"
-                className="promotion-option"
-                aria-label={PROMOTION_NAMES[type]}
-                onClick={() => handlePromotion(type)}
-              >
-                {getPieceSymbol(type, color)}
-              </button>
-            ))}
-          </div>
-          <button type="button" className="promotion-cancel" onClick={cancelPromotion}>
-            取消
-          </button>
-        </div>
-      </div>
-    );
+  const select = (position) => {
+    setSelected(position);
+    setTargets(legalTargets(board, position, lastMove));
   };
-  
-  // Render the board
-  const renderBoard = () => {
-    const rows = [];
-    const checkedColor = ['white', 'black'].find((color) => isInCheck(board, color));
-    
-    for (let row = 0; row < 8; row++) {
-      const squares = [];
-      
-      for (let col = 0; col < 8; col++) {
+
+  const submit = (from, to, promotionPiece = null) => {
+    clearSelection();
+    onMove({ from, to, promotionPiece });
+  };
+
+  const handleSquareClick = (position) => {
+    if (!canPlay || promotion) return;
+    const piece = getPieceAtPosition(board, position);
+    if (selected && targets.includes(position)) {
+      const mover = getPieceAtPosition(board, selected);
+      if (isPromotionMove(selected, position, mover)) {
+        setPromotion({ from: selected, to: position });
+        return;
+      }
+      submit(selected, position);
+      return;
+    }
+    if (piece && piece.color === playerColor) {
+      select(position);
+      return;
+    }
+    clearSelection();
+  };
+
+  const checkedColor = ['white', 'black'].find((color) => isInCheck(board, color));
+
+  const squareClasses = (position, piece, light) => {
+    const isTarget = targets.includes(position);
+    return [
+      'chess-square',
+      light ? 'light' : 'dark',
+      selected === position && 'selected',
+      isTarget && !piece && 'valid-move',
+      isTarget && piece && 'valid-capture',
+      lastMove?.from === position && 'last-move-from',
+      lastMove?.to === position && 'last-move-to',
+      pendingMove?.from === position && 'pending-from',
+      pendingMove?.to === position && 'pending-to',
+      piece?.type === 'king' && piece.color === checkedColor && 'in-check',
+      !canPlay && 'is-locked',
+    ].filter(Boolean).join(' ');
+  };
+
+  const rows = Array.from({ length: 8 }, (_, row) => (
+    <div key={row} className="row">
+      {Array.from({ length: 8 }, (__, col) => {
         const actualRow = flipped ? 7 - row : row;
         const actualCol = flipped ? 7 - col : col;
-        
         const position = indicesToPosition(actualRow, actualCol);
         const piece = getPieceAtPosition(board, position);
-        
-        const isSelected = selectedSquare === position;
-        const isValidMove = validMoves.includes(position);
-        const isValidCapture = isValidMove && piece;
-        
-        // Check if this square is the last move's from or to position
-        const isLastMoveFrom = lastMove && lastMove.from === position;
-        const isLastMoveTo = lastMove && lastMove.to === position;
-        const isCheckedKing = piece?.type === 'king' && piece.color === checkedColor;
-        
-        // Determine square color
-        const isLightSquare = (row + col) % 2 === 0;
-        const squareClass = isLightSquare ? 'light' : 'dark';
-        
-        squares.push(
-          <div
-            key={`${row}-${col}`}
-            className={`
-              chess-square ${squareClass}
-              ${isSelected ? 'selected' : ''}
-              ${isValidMove && !isValidCapture ? 'valid-move' : ''}
-              ${isValidCapture ? 'valid-capture' : ''}
-              ${isLastMoveFrom ? 'last-move-from' : ''}
-              ${isLastMoveTo ? 'last-move-to' : ''}
-              ${isCheckedKing ? 'in-check' : ''}
-              ${game.status === 'completed' ? 'cursor-not-allowed' : ''}
-            `}
-            onClick={() => handleSquareClick(actualRow, actualCol)}
+        const label = piece ? `${position} ${COLOR_NAMES[piece.color]}${PIECE_NAMES[piece.type]}` : position;
+        return (
+          <button
+            type="button"
+            key={position}
+            className={squareClasses(position, piece, (row + col) % 2 === 0)}
+            data-square={position}
+            aria-label={label}
+            onClick={() => handleSquareClick(position)}
           >
-            {piece && (
-              <div className={`chess-piece piece-${piece.color}`}>
-                {getPieceSymbol(piece.type, piece.color)}
-              </div>
-            )}
-          </div>
+            {piece && <Piece piece={piece} />}
+          </button>
         );
-      }
-      
-      rows.push(
-        <div key={row} className="row">
-          {squares}
-        </div>
-      );
-    }
-    
-    return rows;
-  };
-  
-  // Render rank and file labels
-  const renderLabels = () => {
-    const files = [];
-    const ranks = [];
-    
-    // File labels (a-h)
-    for (let i = 0; i < 8; i++) {
-      const file = String.fromCharCode(97 + (flipped ? 7 - i : i));
-      files.push(
-        <div key={file} className="file-label">
-          {file}
-        </div>
-      );
-    }
-    
-    // Rank labels (1-8)
-    for (let i = 0; i < 8; i++) {
-      const rank = (flipped ? i + 1 : 8 - i).toString();
-      ranks.push(
-        <div key={rank} className="rank-label">
-          {rank}
-        </div>
-      );
-    }
-    
-    return (
-      <>
-        <div className="file-labels">{files}</div>
-        <div className="rank-labels">{ranks}</div>
-      </>
-    );
-  };
-  
+      })}
+    </div>
+  ));
+
+  const files = Array.from({ length: 8 }, (_, i) => String.fromCharCode(97 + (flipped ? 7 - i : i)));
+  const ranks = Array.from({ length: 8 }, (_, i) => String(flipped ? i + 1 : 8 - i));
+
   return (
     <div className="chess-board-container">
-      <div className="chess-board">
-        {renderBoard()}
-        {renderLabels()}
+      <div className={`chess-board turn-${currentTurn}`} data-testid="chess-board">
+        {rows}
+        <div className="file-labels">{files.map((file) => <div key={file} className="file-label">{file}</div>)}</div>
+        <div className="rank-labels">{ranks.map((rank) => <div key={rank} className="rank-label">{rank}</div>)}</div>
       </div>
-      {promotionPending && renderPromotionOptions()}
+      {promotion && (
+        <div className="promotion-overlay">
+          <div className="promotion-modal" role="dialog" aria-modal="true" aria-labelledby="promotion-title">
+            <div className="promotion-title" id="promotion-title">選擇升變棋子</div>
+            <div className="promotion-options">
+              {PROMOTION_TYPES.map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  className="promotion-option"
+                  aria-label={PIECE_NAMES[type]}
+                  onClick={() => submit(promotion.from, promotion.to, type)}
+                >
+                  <Piece piece={{ type, color: playerColor }} />
+                </button>
+              ))}
+            </div>
+            <button type="button" className="promotion-cancel" onClick={clearSelection}>取消</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

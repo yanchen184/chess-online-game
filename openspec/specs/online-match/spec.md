@@ -194,6 +194,26 @@
 - **WHEN** 黑方把兵走到第一排
 - **THEN** 顯示「選擇升變棋子」，四個選項第一個是后；選后後着法記為 `b1=Q+`，白方看到新棋子且輪到自己
 
+### Requirement: 棋鐘
+
+系統 SHALL 讓建局者選「無限」「10 分」「5+3」其中一種棋鐘，時間由伺服器計算，用完判負。
+
+#### Scenario: 選棋鐘建局（MATCH-32）
+
+- **WHEN** 建局畫面的「棋鐘」選「10 分」或「5+3」（`src/pages/GameSelection.js:186`）
+- **THEN** 伺服器建局時記下棋鐘並在對手加入時開始計時；不在三種之內的設定回 400（`server/src/rules.js:42`）
+- **AND** 選「無限」時不建棋鐘
+
+#### Scenario: 5+3 加秒（MATCH-33）
+
+- **WHEN** 5+3 對局中一方走完一步
+- **THEN** 該方剩餘時間扣掉這步用掉的時間再加 3 秒（`src/utils/chess/clock.js:36`）
+
+#### Scenario: 時間用完（MATCH-34）
+
+- **WHEN** 輪到的一方時間用完，任一方畫面送出超時宣告（`src/pages/Game.js:66`），或超時後才送出棋步
+- **THEN** 伺服器用自己的時間確認後判輪到的一方負、原因 `Timeout`（`server/src/rules.js:172`）；時間未用完的宣告回 409
+
 ## Evidence and limits
 
 測試檔：`src/__tests__/onlineMatch.test.js`（前端接 `src/testSupport/fakeServer.js`，在 jsdom 裡執行同一份 `server/src` 的 `ChessHub` 與 `handleApi`）、`server/test/rules.test.js`、`server/test/api.test.js`。MATCH-01、02、03、10 另由 `e2e/lobby_match.py` 在真的大廳與 Worker 上以兩個瀏覽器實測。
@@ -231,6 +251,9 @@
 | MATCH-29 | 將軍提示 | 通過 |
 | MATCH-30 | 連線狀態 | 通過（只測「已連線」；「連線中…」讀碼得出） |
 | MATCH-31 | 升變取消 | 通過 |
+| MATCH-32 | 選棋鐘建局 | 通過（`server/test/rules.test.js`） |
+| MATCH-33 | 5+3 加秒 | 通過（`server/test/rules.test.js`） |
+| MATCH-34 | 時間用完 | 通過（`server/test/rules.test.js`；畫面送出超時宣告讀碼得出，未在瀏覽器等到時間用完） |
 
 讀碼得出、未寫成測試：
 

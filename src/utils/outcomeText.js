@@ -6,6 +6,8 @@ const REASONS = {
   'Threefold repetition': '三次重複局面',
   Resignation: '投降',
   Agreement: '協議和棋',
+  Timeout: '超時',
+  'Timeout vs insufficient material': '超時，但對方子力不足以將死',
 };
 
 /**
