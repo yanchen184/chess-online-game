@@ -22,6 +22,7 @@
 |---|---|---|
 | [驗收片](https://chess.yanchen.app/media/acceptance.mp4) | 1:05 | 正式站實錄：大廳登入 → 進西洋棋 → 建局／加入 → 學者將死 → 雙方結算，左白右黑雙視角 |
 | [宣傳片](https://chess.yanchen.app/media/promo.mp4) | 0:56 | 同一段實錄剪輯，加片頭、片尾與字幕 |
+| [對電腦](https://chess.yanchen.app/media/vs-computer.mp4) | 0:27 | 正式站實錄：對電腦（簡單）執白、10 分棋鐘，21 手將死到結算面板；玩家方由 `e2e/advisor.js` 選步 |
 
 檔案在 `public/media/`，隨 `npm run deploy` 發佈。
 
