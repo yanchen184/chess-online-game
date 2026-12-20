@@ -9,6 +9,7 @@
   LOCAL_BUILD         設成 build 目錄時，網頁靜態檔改由本機 build 提供，/api 仍走 CHESS_BASE_URL
   ADVISOR_BUNDLE      e2e/advisor.js 打包後的檔案（見該檔說明），替玩家方選步
   AI_SCENARIOS        只跑部分情境，逗號分隔：desk-easy、phone-easy、desk-normal
+  AI_VIDEO_DIR        設定時每個情境另開錄影 context，影片（webm）存到這個目錄
 截圖遮蓋暱稱、玩家代碼與 email；results.json 不記帳號資料。
 """
 import json
@@ -41,6 +42,8 @@ SCENARIOS = {
 }
 LEVEL_LABEL = {"easy": "簡單", "normal": "普通"}
 COLOR_LABEL = {"white": "執白（先走）", "black": "執黑"}
+VIDEO_DIR = os.environ.get("AI_VIDEO_DIR")
+HIDE_NAME_CSS = "nav li span{visibility:hidden!important}"
 selected = [s for s in os.environ.get("AI_SCENARIOS", ",".join(SCENARIOS)).split(",") if s]
 
 
@@ -193,6 +196,24 @@ def run_scenario(page, prefix, sc, errors):
     }
 
 
+def record_scenario(browser, logged_in, name, sc, errors):
+    """另開錄影 context（沿用已登入的 storage state），只錄對局本身，導覽列名稱隱藏。"""
+    size = logged_in.pages[0].viewport_size
+    ctx = browser.new_context(viewport=size, storage_state=logged_in.storage_state(),
+                              record_video_dir=VIDEO_DIR, record_video_size=size)
+    ctx.add_init_script(f"addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML("
+                        f"'beforeend', '<style>{HIDE_NAME_CSS}</style>'))")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        result = run_scenario(page, name, sc, errors)
+        page.wait_for_timeout(2500)
+    finally:
+        ctx.close()
+    result["video"] = str(page.video.path())
+    return result
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="chrome")
     contexts = {
@@ -214,7 +235,10 @@ with sync_playwright() as p:
                 pages[view].on("pageerror", lambda e, v=view: errors[v].append(str(e)))
                 pages[view].on("console", lambda m, v=view: m.type == "error" and errors[v].append(m.text))
             errors[view].clear()
-            results[name] = run_scenario(pages[view], name, sc, errors[view])
+            if VIDEO_DIR:
+                results[name] = record_scenario(browser, contexts[view], name, sc, errors[view])
+            else:
+                results[name] = run_scenario(pages[view], name, sc, errors[view])
             print(name, json.dumps({k: v for k, v in results[name].items() if k != "notation"}, ensure_ascii=False),
                   flush=True)
     finally:
