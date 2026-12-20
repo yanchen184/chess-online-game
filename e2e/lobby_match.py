@@ -42,7 +42,8 @@ EXISTING = bool(LIVE_ACCOUNTS or (os.environ.get("E2E_MING_EMAIL") and os.enviro
 FROM_LOBBY_CARD = BASE.startswith("https://")
 MASK = "#7a6a5a"
 PRIVATE = ["nav li span", "[data-testid=player-code]", ".player-name", ".game-header h2", ".current-turn",
-           "[data-testid=game-card] h3", ".chat-message .sender", "input[type=email]", "#avatar"]
+           "[data-testid=game-card] h3", ".chat-message .sender", "input[type=email]", "#avatar",
+           ".strip-name-text", ".result-message", ".chat-message .message-content"]
 
 
 def account(key, default_name, live_key):
@@ -93,15 +94,9 @@ def no_overflow(page):
     assert overflow <= 0, f"horizontal overflow {overflow}px"
 
 
-SQUARE_JS = """(pos) => {
-  const labels = (k) => [...document.querySelectorAll(`.${k}-label`)].map((l) => l.textContent);
-  return labels('rank').indexOf(pos[1]) * 8 + labels('file').indexOf(pos[0]);
-}"""
-
-
 def move(page, frm, to):
     for pos in (frm, to):
-        page.locator(".chess-square").nth(page.evaluate(SQUARE_JS, pos)).click()
+        page.locator(f"[data-square='{pos}']").click()
 
 
 def moves_count(page, n):
@@ -237,6 +232,7 @@ with sync_playwright() as p:
     def step_create():
         d.get_by_role("link", name="建立新對局").click()
         d.get_by_label("對手玩家代碼").fill(codes["hua"])
+        d.get_by_test_id("choice-time").get_by_role("button", name="10 分").click()
         d.locator(".create-button").click()
         d.wait_for_url(CHESS_URL, timeout=20000)
         expect(d.locator(".game-header h2")).to_contain_text(HUA["name"])
@@ -253,6 +249,8 @@ with sync_playwright() as p:
         m.goto(game["url"])
         m.get_by_role("button", name="加入對局").click()
         expect(d.locator(".your-turn")).to_be_visible(timeout=15000)
+        for page in (d, m):
+            expect(page.get_by_test_id("clock-white")).to_have_text(re.compile(r"^(10:00|9:5\d)$"))
         shot(m, "phone-05-joined")
     check("小華在「我的對局」看到邀請，加入後白方阿明先走", step_join)
 
