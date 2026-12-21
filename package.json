@@ -17,7 +17,9 @@
     "build": "react-scripts build",
     "test": "react-scripts test",
     "test:server": "cd server && vitest run",
-    "deploy": "npm run build && cd server && npx -y wrangler@4.171.1 deploy"
+    "deploy": "npm run build && cd server && npx -y wrangler@4.171.1 deploy",
+    "build:crazygames": "node scripts/build-crazygames.mjs",
+    "puzzles:generate": "npx vite-node scripts/gen-puzzles.mjs"
   },
   "eslintConfig": {
     "extends": [
@@ -39,6 +41,7 @@
   },
   "devDependencies": {
     "chess.js": "1.4.0",
+    "playwright": "^1.60.0",
     "typescript": "^4.9.5",
     "vitest": "^3.2.4"
   },

@@ -4,7 +4,7 @@ import { LEVELS } from './levels';
 
 /**
  * 電腦對手的呼叫端：有 Web Worker 就在背景執行緒算，否則在主執行緒算（測試環境）。
- * @returns {{ requestMove: (game: object, levelId: string) => Promise<object|null>, dispose: () => void }}
+ * @returns {{ requestMove: (game: object, level: string|object) => Promise<object|null>, dispose: () => void }}
  */
 export const createEngineClient = () => {
   const worker = createEngineWorker();
@@ -25,7 +25,9 @@ export const createEngineClient = () => {
     };
   }
 
-  const requestMove = (game, levelId) => {
+  const requestMove = (game, level) => {
+    const levelId = typeof level === 'string' ? level : undefined;
+    const levelSpec = typeof level === 'string' ? LEVELS[level] : level;
     const snapshot = {
       board: game.board,
       currentTurn: game.currentTurn,
@@ -36,7 +38,7 @@ export const createEngineClient = () => {
       return new Promise((resolve, reject) => {
         setTimeout(() => {
           try {
-            resolve(chooseMove(snapshot, LEVELS[levelId]));
+            resolve(chooseMove(snapshot, levelSpec));
           } catch (error) {
             reject(error);
           }
@@ -47,7 +49,7 @@ export const createEngineClient = () => {
     const id = nextId;
     return new Promise((resolve, reject) => {
       pending.set(id, { resolve, reject });
-      worker.postMessage({ id, game: snapshot, levelId });
+      worker.postMessage({ id, game: snapshot, levelId, level: levelId ? undefined : levelSpec });
     });
   };
 
