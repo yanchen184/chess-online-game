@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Board from './Board';
+import RankBadge from './RankBadge';
 import { t } from '../i18n';
 import { sdk } from '../sdk';
 import { play, soundForMove } from '../sound';
@@ -24,11 +25,12 @@ const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
  * @param {object} props
  * @param {number} props.rankIndex
  * @param {number} props.unlocked 已解鎖的最高營地
+ * @param {Record<string, number>} [props.wins] 各營地勝場數
  * @param {(rankIndex: number) => void} props.onWin
  * @param {(rankIndex: number) => Promise<void>} props.onNewGame 開下一局前（插頁廣告）
  * @param {() => void} props.onBack
  */
-const ClimbScreen = ({ rankIndex, unlocked, onWin, onNewGame, onBack }) => {
+const ClimbScreen = ({ rankIndex, unlocked, wins = {}, onWin, onNewGame, onBack }) => {
   const [round, setRound] = useState(0);
   const [match, setMatch] = useState(() => newMatch(0));
   const [thinking, setThinking] = useState(false);
@@ -129,6 +131,7 @@ const ClimbScreen = ({ rankIndex, unlocked, onWin, onNewGame, onBack }) => {
   const { outcome, player, game } = match;
   const won = outcome && outcome.winner === player;
   const resultTitle = !outcome ? '' : (outcome.winner === null ? t('draw') : t(won ? 'victory' : 'defeat'));
+  const firstBadge = Boolean(won) && wins[rank.id] === 1;
   const hasNextCamp = won && rankIndex + 1 < RANKS.length && unlocked > rankIndex;
   let status = t('yourMove');
   if (thinking) status = t('rivalThinking');
@@ -148,6 +151,7 @@ const ClimbScreen = ({ rankIndex, unlocked, onWin, onNewGame, onBack }) => {
       <aside className="cg-panel">
         <div className="cg-panel-head">
           <button type="button" className="cg-btn ghost small" onClick={onBack}>← {t('back')}</button>
+          <RankBadge rankId={rank.id} earned={(wins[rank.id] ?? 0) > 0} size={34} />
           <h2 className="cg-panel-title">{t(`rank_${rank.id}`)}</h2>
         </div>
         <p className="cg-task">{t('camp', { i: rankIndex + 1 })} · {t('youPlay', { side: t(player) })}</p>
@@ -166,6 +170,12 @@ const ClimbScreen = ({ rankIndex, unlocked, onWin, onNewGame, onBack }) => {
           <div className="cg-card cg-result">
             <h2>{resultTitle}</h2>
             <p>{t(`reason_${outcome.reason}`)}</p>
+            {firstBadge && (
+              <p className="cg-badge-new" data-testid="badge-new">
+                <RankBadge rankId={rank.id} earned size={52} />
+                {t('badgeNew', { rank: t(`rank_${rank.id}`) })}
+              </p>
+            )}
             {won && rankIndex + 1 < RANKS.length && unlocked > rankIndex && (
               <p className="cg-message good">{t('unlockedCamp', { rank: t(`rank_${RANKS[rankIndex + 1].id}`) })}</p>
             )}

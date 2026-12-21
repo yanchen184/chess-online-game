@@ -80,13 +80,23 @@
 
 #### Scenario: 提示（CG-11）
 
-- **WHEN** 按提示或 H 鍵（`src/crazygames/components/PuzzleScreen.js:122`）
+- **WHEN** 按提示或 H 鍵（`src/crazygames/components/PuzzleScreen.js:107`）
 - **THEN** 第一段花 1 個提示，標出要動的棋子；第二段不再扣提示，標出目標格。新玩家起始有 3 個提示（`src/crazygames/progress.js:7`）
 
 #### Scenario: 題庫產生（CG-12）
 
 - **WHEN** 執行 `npx vite-node scripts/gen-puzzles.mjs`
 - **THEN** 用固定亂數種子讓引擎自我對弈，收集一步殺、兩步殺、三步殺，且第一步唯一的局面，寫入 `src/crazygames/data/puzzles.json`
+
+#### Scenario: 山路進度圖（CG-17）
+
+- **WHEN** 打開步道謎題或每日謎題
+- **THEN** 右側面板顯示山路進度圖：步道題標出目前題、已解（含 3 星標記）、可玩與未解鎖的題（`src/crazygames/pathMap.js:10`）；每日謎題顯示最近 7 天，連續天數內的日子亮起，今天為目前節點（`src/crazygames/pathMap.js:20`、`src/crazygames/CrazyApp.js:96`、`src/crazygames/CrazyApp.js:126`）
+
+#### Scenario: 將殺特效（CG-18）
+
+- **WHEN** 解開謎題
+- **THEN** 被將死的國王格震動並倒下，棋盤上出現「Checkmate!」橫幅，1.1 秒後顯示結算卡與這題得到的星數；系統設定減少動態時不播動畫、立即顯示結算卡（`src/crazygames/components/PuzzleScreen.js:14`、`src/crazygames/components/PuzzleScreen.js:74`、`src/crazygames/components/PuzzleScreen.js:191`）
 
 ### Requirement: 天梯
 
@@ -97,6 +107,12 @@
 - **WHEN** 玩家在某座營地獲勝
 - **THEN** 解鎖下一座營地；六座營地的搜尋深度、亂數與失誤率定義在 `src/crazygames/ladder.js:5`
 
+#### Scenario: 營地徽章（CG-16）
+
+- **WHEN** 玩家第一次贏下某座營地
+- **THEN** 結算卡顯示該營地的新徽章（`src/crazygames/components/ClimbScreen.js:134`、`src/crazygames/components/ClimbScreen.js:173`）
+- **AND** Hub 的天梯卡列出六枚徽章，贏過至少一局的亮起，其餘反灰（`src/crazygames/ladder.js:28`、`src/crazygames/components/Hub.js:89`）
+
 ### Requirement: 操作
 
 系統 SHALL 讓滑鼠、觸控、鍵盤都能完成操作。
@@ -104,9 +120,9 @@
 #### Scenario: 鍵盤（CG-14）
 
 - **WHEN** 焦點在棋盤上
-- **THEN** 方向鍵移動游標，Enter 或空白鍵選子、落子，Escape 取消選取（`src/crazygames/components/Board.js:17`、`src/crazygames/components/Board.js:84`、`src/crazygames/components/Board.js:95`）
+- **THEN** 方向鍵移動游標，Enter 或空白鍵選子、落子，Escape 取消選取（`src/crazygames/components/Board.js:17`、`src/crazygames/components/Board.js:85`、`src/crazygames/components/Board.js:96`）
 
 #### Scenario: 教學（CG-15）
 
 - **WHEN** 新玩家打開遊戲
-- **THEN** 直接進入第一題，教學在題目上分步顯示，可以跳過（`src/crazygames/components/PuzzleScreen.js:38`、`src/crazygames/CrazyApp.js:121`）
+- **THEN** 直接進入第一題，教學在題目上分步顯示，可以跳過（`src/crazygames/components/PuzzleScreen.js:45`、`src/crazygames/CrazyApp.js:119`）

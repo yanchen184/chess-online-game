@@ -1,17 +1,17 @@
 # checkmate-climb verification
 
-Run at: 2026-12-21T18:06:41.757Z
+Run at: 2026-12-21T21:36:23.747Z
 Result: 65/65 passed
 
 - PASS zip has index.html at its root
-- PASS zip within CrazyGames limits (<=1500 files, <=250 MB) — 7 files, 259 KB
+- PASS zip within CrazyGames limits (<=1500 files, <=250 MB) — 7 files, 267 KB
 - PASS index.html only uses relative paths (plus the SDK)
 - PASS SDK runs in local mode
 - PASS new player lands in the first puzzle with zero clicks
 - PASS English text for an en-US locale — White to move: mate in 1
 - PASS in-play tutorial shown with a skip button
 - PASS gameplay start sent when the first puzzle opens
-- PASS initial download before gameplay start <= 20 MB — 279 KB
+- PASS initial download before gameplay start <= 20 MB — 287 KB
 - PASS tutorial advances after selecting a piece — Dots show where it can go. Pick a square to move.
 
 Skip tutorial
@@ -19,7 +19,7 @@ Skip tutorial
 - PASS happytime sent on a solve
 - PASS gameplay stop sent on the result card
 - PASS audio is running after play
-- PASS no midgame ad within 3 minutes of the last ad — 7.5s gameplay start
+- PASS no midgame ad within 3 minutes of the last ad — 3.8s gameplay start
 - PASS H key shows a hint (from square highlighted) — Hint (3)
 - PASS keyboard (arrows + Enter) solves puzzle 2
 - PASS Next after 3+ minutes requests a midgame ad
@@ -75,25 +75,25 @@ Blocked external requests: 0
 Page errors: 0
 Console errors: 0
 Browser: chrome
-Initial download before first gameplay start: game files 249.2 KB in 4 requests, SDK 29.4 KB
+Initial download before first gameplay start: game files 257.1 KB in 4 requests, SDK 29.4 KB
 SDK events (desktop run):
-  - 3.5s game loading start
-  - 3.6s game loading stop
-  - 3.6s gameplay start
-  - 7.1s gameplay stop
-  - 7.1s happytime
-  - 7.5s gameplay start
-  - 18.5s gameplay stop
-  - 18.5s happytime
-  - 19.3s midgame ad
-  - 24.3s gameplay start
-  - 27.1s rewarded ad
-  - 34.2s gameplay stop
-  - 34.2s happytime
-  - 36.6s gameplay start
-  - 44.6s rewarded ad
-  - 55.6s gameplay stop
-  - 69.5s midgame ad
-  - 74.5s gameplay start
-  - 84.6s game loading start
-  - 84.6s game loading stop
+  - 1.2s game loading start
+  - 1.2s game loading stop
+  - 1.2s gameplay start
+  - 2.3s gameplay stop
+  - 2.3s happytime
+  - 3.8s gameplay start
+  - 4.6s gameplay stop
+  - 4.6s happytime
+  - 6.1s midgame ad
+  - 11.1s gameplay start
+  - 12.0s rewarded ad
+  - 17.4s gameplay stop
+  - 17.4s happytime
+  - 19.5s gameplay start
+  - 20.3s rewarded ad
+  - 26.2s gameplay stop
+  - 26.7s midgame ad
+  - 31.7s gameplay start
+  - 31.9s game loading start
+  - 31.9s game loading stop

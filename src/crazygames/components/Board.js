@@ -26,8 +26,9 @@ const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowR
  * @param {(move: {from: string, to: string, promotionPiece: string|null}) => void} props.onMove
  * @param {{from?: string, to?: string}|null} [props.hint] 提示高亮
  * @param {(position: string) => void} [props.onSelect] 選子時通知（教學用）
+ * @param {boolean} [props.mated] 被將死的王格加上 mated
  */
-const Board = ({ board, lastMove, playerColor, canPlay, onMove, hint = null, onSelect }) => {
+const Board = ({ board, lastMove, playerColor, canPlay, onMove, hint = null, onSelect, mated = false }) => {
   const [selected, setSelected] = useState(null);
   const [targets, setTargets] = useState([]);
   const [promotion, setPromotion] = useState(null);
@@ -113,6 +114,7 @@ const Board = ({ board, lastMove, playerColor, canPlay, onMove, hint = null, onS
       (hint?.from === position || hint?.to === position) && 'hinted',
       cursor === position && 'cursor',
       piece?.type === 'king' && piece.color === checkedColor && 'checked',
+      mated && piece?.type === 'king' && piece.color === checkedColor && 'mated',
     ].filter(Boolean).join(' ');
     const label = piece ? `${position} ${t(piece.color)} ${t(`piece_${piece.type}`)}` : position;
     return (

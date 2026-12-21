@@ -1,0 +1,10 @@
+{
+  "finished": true,
+  "moves": 33,
+  "resultText": "Victory! Checkmate New badge: Trailhead! New camp unlocked: Pinewood Camp Next camp Rematch Back",
+  "badgeShown": true,
+  "pageErrors": [],
+  "consoleErrors": [
+    "%cHTML5 SDK background-color: #6842FF; border-radius: 3px; padding: 0px 4px; color: white; gameplayStart() call throttled, delay 1000"
+  ]
+}

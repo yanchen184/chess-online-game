@@ -232,11 +232,51 @@ h1, h2, p { margin: 0; }
   background: var(--accent); color: var(--accent-ink); font-weight: 700; padding: 0.5rem 1rem; border-radius: 999px;
 }
 
+/* 登山路線進度圖 */
+.cg-pathmap { margin: 0; padding: 0.4rem 0.5rem 0.35rem; border-radius: 10px; background: linear-gradient(180deg, #1b3242, #13212b); border: 1px solid var(--line); }
+.cg-pathmap svg { display: block; width: 100%; height: auto; }
+.cg-pathmap figcaption { font-size: 12px; color: var(--muted); text-align: center; margin-top: 0.15rem; }
+.cg-pathmap-ridge { fill: #24404f; }
+.cg-pathmap-snow { fill: #e8f2f7; }
+.cg-pathmap-route { fill: none; stroke: #c9b48a; stroke-width: 2; stroke-dasharray: 4 4; stroke-linecap: round; }
+.cg-pathmap-node circle { stroke-width: 2; }
+.cg-pathmap-node.done circle { fill: var(--accent); stroke: #fff3d6; }
+.cg-pathmap-node.current circle { fill: #fff; stroke: var(--accent); stroke-width: 3; animation: cg-node-pulse 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.cg-pathmap-node.open circle { fill: #13212b; stroke: #c9b48a; }
+.cg-pathmap-node.locked circle { fill: #1d2f3a; stroke: #3d5664; }
+.cg-pathmap-node .cg-pathmap-gem { fill: #fff; stroke: none; animation: none; }
+.cg-pathmap-flag { fill: #ff6b5b; stroke: #f4e9d8; stroke-width: 1.5; stroke-linejoin: round; }
+@keyframes cg-node-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+
+/* 將死特效 */
+.cg-mate-banner {
+  position: absolute; left: 0; right: 0; top: 50%; z-index: 6; margin: 0; transform: translateY(-50%);
+  text-align: center; font-size: calc(var(--size) / 9); font-weight: 900; letter-spacing: 0.04em;
+  color: #fff6df; background: linear-gradient(90deg, transparent, rgba(160, 30, 20, 0.88) 15%, rgba(160, 30, 20, 0.88) 85%, transparent);
+  text-shadow: 0 3px 0 #5b130c; padding: 0.3em 0; pointer-events: none;
+  animation: cg-mate-sweep 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+@keyframes cg-mate-sweep { from { clip-path: inset(0 100% 0 0); transform: translateY(-50%) scale(1.15); } to { clip-path: inset(0 0 0 0); transform: translateY(-50%) scale(1); } }
+.cg-square.mated { animation: cg-mated 0.5s ease-in-out 2; box-shadow: inset 0 0 0 999px rgba(220, 40, 30, 0.55); }
+.cg-square.mated .cg-piece { animation: cg-topple 0.6s ease-in 0.35s both; }
+@keyframes cg-mated { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4%); } 75% { transform: translateX(4%); } }
+@keyframes cg-topple { to { transform: rotate(80deg) translateY(10%); opacity: 0.75; } }
+.cg-result-stars span { display: inline-block; animation: cg-star-pop 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
+@keyframes cg-star-pop { from { transform: scale(0) rotate(-40deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+.cg-result-score { color: var(--muted); font-weight: 700; }
+
+/* 營地徽章 */
+.cg-badge { flex: 0 0 auto; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)); }
+.cg-badge:not(.earned) { opacity: 0.7; }
+.cg-badges { display: flex; gap: 0.35rem; flex-wrap: wrap; align-items: center; }
+.cg-badge-new { display: flex; align-items: center; justify-content: center; gap: 0.6rem; color: var(--accent); font-weight: 700; animation: cg-pop 0.3s ease-out 0.2s both; }
+
 /* 直向（手機）：棋盤在上、操作在下 */
 @media (orientation: portrait) {
   .cg-play { flex-direction: column; justify-content: flex-start; padding: 0.5rem; gap: 0.6rem; }
   .cg-board { --size: min(calc(100vw - 1rem), calc(100vh - 15rem)); }
   .cg-panel { width: 100%; max-width: calc(100vw - 1rem); }
+  .cg-pathmap svg { max-height: 64px; }
 }
 
 /* 矮視窗（800×450 等）：縮字距但不低於 12px */
@@ -245,12 +285,23 @@ h1, h2, p { margin: 0; }
   .cg-play { padding: 0.4rem; gap: 0.7rem; }
   .cg-board { --size: min(calc(100vh - 0.8rem), calc(100vw - 19rem)); }
   .cg-panel { width: 17rem; gap: 0.45rem; }
+  .cg-pathmap { padding: 0.2rem 0.4rem; }
+  .cg-pathmap svg { max-height: 48px; }
   .cg-hub { padding: 0.6rem 0.8rem; }
   .cg-hub-head h1 { font-size: 1.3rem; }
   .cg-muted, .cg-keys, .cg-stats dt, .cg-level-stars, .cg-camp, .cg-btn.small { font-size: 12px; }
 }
 
+/* 寬螢幕（1440 等）：右側面板加寬 */
+@media (min-width: 1200px) and (orientation: landscape) and (min-height: 521px) {
+  .cg-board { --size: min(calc(100vh - 1.5rem), calc(100vw - 30rem)); }
+  .cg-panel { width: 26rem; gap: 0.85rem; }
+  .cg-panel-title { font-size: 1.3rem; }
+  .cg-task { font-size: 1.2rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .cg-square.hinted, .cg-result { animation: none; }
+  .cg-square.hinted, .cg-result, .cg-mate-banner, .cg-square.mated, .cg-square.mated .cg-piece,
+  .cg-result-stars span, .cg-pathmap-node.current circle, .cg-badge-new { animation: none; }
   .cg-btn { transition: none; }
 }

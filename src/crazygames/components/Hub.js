@@ -1,6 +1,7 @@
 import React from 'react';
 import { t } from '../i18n';
-import { RANKS } from '../ladder';
+import RankBadge from './RankBadge';
+import { rankBadges, RANKS } from '../ladder';
 import {
   GOAL_IDS, GOAL_TARGETS, goalDone, liveStreak, THEMES, totalStars, unlockedThemes,
 } from '../progress';
@@ -85,6 +86,9 @@ const Hub = ({ progress, today, go, onClaim, onTheme }) => {
               </li>
             ))}
           </ol>
+          <div className="cg-badges" aria-label={t('badgesTitle')} data-testid="badges">
+            {rankBadges(progress).map((badge) => <RankBadge key={badge.id} rankId={badge.id} earned={badge.earned} size={30} />)}
+          </div>
         </section>
 
         <section className="cg-card">

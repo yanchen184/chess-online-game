@@ -292,6 +292,7 @@ await solveByPointer(m390.page, TRAIL[0], { tap: true });
 await m390.page.waitForSelector(testId('puzzle-solved'), { timeout: 10000 });
 check('touch taps solve the puzzle at 390x844', true);
 check('no horizontal scrolling at 390x844', await m390.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+await m390.page.waitForTimeout(1000);
 await shot(m390.page, '09-mobile-390-solved.png');
 await m390.browser.close();
 server.close();
