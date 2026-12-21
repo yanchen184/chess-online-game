@@ -1,0 +1,34 @@
+{
+  "browser": "playwright-chromium",
+  "zipBytes": 86218,
+  "unpackedBytes": 264887,
+  "fileCount": 7,
+  "initialDownload": {
+    "atMs": 1143,
+    "gameBytes": 255138,
+    "sdkBytes": 30101,
+    "gameRequests": 4
+  },
+  "events": [
+    "1.0s game loading start",
+    "1.0s game loading stop",
+    "1.1s gameplay start",
+    "3.6s gameplay stop",
+    "3.6s happytime",
+    "4.2s gameplay start",
+    "10.6s gameplay stop",
+    "10.6s happytime",
+    "11.0s midgame ad",
+    "16.0s gameplay start",
+    "17.8s rewarded ad",
+    "23.6s gameplay stop",
+    "23.6s happytime",
+    "25.4s gameplay start",
+    "26.9s rewarded ad",
+    "34.2s gameplay stop",
+    "35.7s midgame ad",
+    "40.6s gameplay start",
+    "41.6s game loading start",
+    "41.6s game loading stop"
+  ]
+}

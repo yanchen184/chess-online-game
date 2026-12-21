@@ -1,0 +1,34 @@
+{
+  "browser": "chrome",
+  "zipBytes": 86218,
+  "unpackedBytes": 264887,
+  "fileCount": 7,
+  "initialDownload": {
+    "atMs": 3568,
+    "gameBytes": 255138,
+    "sdkBytes": 30101,
+    "gameRequests": 4
+  },
+  "events": [
+    "3.5s game loading start",
+    "3.6s game loading stop",
+    "3.6s gameplay start",
+    "7.1s gameplay stop",
+    "7.1s happytime",
+    "7.5s gameplay start",
+    "18.5s gameplay stop",
+    "18.5s happytime",
+    "19.3s midgame ad",
+    "24.3s gameplay start",
+    "27.1s rewarded ad",
+    "34.2s gameplay stop",
+    "34.2s happytime",
+    "36.6s gameplay start",
+    "44.6s rewarded ad",
+    "55.6s gameplay stop",
+    "69.5s midgame ad",
+    "74.5s gameplay start",
+    "84.6s game loading start",
+    "84.6s game loading stop"
+  ]
+}

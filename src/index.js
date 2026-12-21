@@ -1,17 +1,5 @@
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import { HashRouter } from 'react-router-dom';
-import './index.css';
-import App from './App';
-import { AuthProvider } from './contexts/AuthContext';
-
-const root = ReactDOM.createRoot(document.getElementById('root'));
-root.render(
-  <React.StrictMode>
-    <HashRouter>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </HashRouter>
-  </React.StrictMode>
-);
+if (process.env.REACT_APP_TARGET === 'crazygames') {
+  require('./crazygames/main').startCrazyGames();
+} else {
+  require('./webMain');
+}
