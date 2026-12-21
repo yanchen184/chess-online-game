@@ -3,12 +3,14 @@ import Hub from './components/Hub';
 import Trails from './components/Trails';
 import PuzzleScreen from './components/PuzzleScreen';
 import ClimbScreen from './components/ClimbScreen';
+import PathMap from './components/PathMap';
 import { t } from './i18n';
 import { sdk } from './sdk';
 import {
-  claimGoals, dateKey, finishTutorial, recordClimbWin, recordDaily, recordPuzzle, rollDay, saveProgress, setTheme,
+  claimGoals, dateKey, finishTutorial, liveStreak, recordClimbWin, recordDaily, recordPuzzle, rollDay, saveProgress, setTheme,
 } from './progress';
-import { dailyPuzzle, isPuzzleOpen, isTrailOpen, trailPuzzle, TRAILS } from './puzzles';
+import { dailyPuzzle, isPuzzleOpen, isTrailOpen, solvedIn, starsIn, trailPuzzle, TRAILS } from './puzzles';
+import { streakNodes, trailNodes } from './pathMap';
 
 const FIRST_PUZZLE = { name: 'puzzle', trailIndex: 0, puzzleIndex: 0 };
 
@@ -73,6 +75,7 @@ const CrazyApp = ({ initialProgress }) => {
       <ClimbScreen
         rankIndex={screen.rankIndex}
         unlocked={progress.climb.unlocked}
+        wins={progress.climb.wins}
         onWin={(rankIndex) => updateProgress((current) => recordClimbWin(current, rankIndex, today))}
         onNewGame={async (rankIndex) => {
           await sdk.midgame();
@@ -90,6 +93,14 @@ const CrazyApp = ({ initialProgress }) => {
         key={puzzle.id}
         puzzle={puzzle}
         title={t('dailyTitle')}
+        pathMap={(
+          <PathMap
+            nodes={streakNodes(progress, today)}
+            label={t('streakMapLabel')}
+            caption={t('dailyStreak', { n: liveStreak(progress, today), b: progress.daily.best })}
+            testId="streak-map"
+          />
+        )}
         progress={progress}
         updateProgress={updateProgress}
         onSolved={(stars) => updateProgress((current) => recordDaily(recordPuzzle(current, puzzle.id, stars, today), today))}
@@ -112,6 +123,16 @@ const CrazyApp = ({ initialProgress }) => {
         key={puzzle.id}
         puzzle={puzzle}
         title={`${t(`trail_${trail.id}`)} · ${screen.puzzleIndex + 1}/${trail.puzzles.length}`}
+        pathMap={(
+          <PathMap
+            nodes={trailNodes(progress, screen.trailIndex, screen.puzzleIndex)}
+            label={t('trailMapLabel')}
+            caption={t('trailMapCaption', {
+              s: starsIn(progress, trail), max: trail.puzzles.length * 3, d: solvedIn(progress, trail), n: trail.puzzles.length,
+            })}
+            testId="trail-map"
+          />
+        )}
         progress={progress}
         updateProgress={updateProgress}
         onSolved={(stars) => updateProgress((current) => recordPuzzle(current, puzzle.id, stars, today))}

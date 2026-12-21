@@ -11,6 +11,11 @@ import {
 } from '../puzzleSession';
 
 const REPLY_DELAY_MS = 450;
+const CHECKMATE_BANNER_MS = 1100;
+
+const prefersReducedMotion = () => typeof window !== 'undefined'
+  && typeof window.matchMedia === 'function'
+  && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * 解一題謎題。
@@ -25,9 +30,10 @@ const REPLY_DELAY_MS = 450;
  * @param {boolean} props.hasNext
  * @param {boolean} props.tutorial 顯示教學
  * @param {() => void} props.onTutorialDone
+ * @param {React.ReactNode} [props.pathMap] 面板裡的進度圖
  */
 const PuzzleScreen = ({
-  puzzle, title, progress, updateProgress, onSolved, onNext, onBack, hasNext, tutorial, onTutorialDone,
+  puzzle, title, progress, updateProgress, onSolved, onNext, onBack, hasNext, tutorial, onTutorialDone, pathMap = null,
 }) => {
   const [session, setSession] = useState(() => startPuzzle(puzzle));
   const [replying, setReplying] = useState(false);
@@ -35,6 +41,7 @@ const PuzzleScreen = ({
   const [hintStage, setHintStage] = useState(0);
   const [message, setMessage] = useState(null);
   const [result, setResult] = useState(null);
+  const [mated, setMated] = useState(false);
   const [tutorialStep, setTutorialStep] = useState(1);
   const timer = useRef(null);
 
@@ -55,13 +62,16 @@ const PuzzleScreen = ({
     if (fresh) {
       setStats({ hintsUsed: 0, mistakes: 0 });
       setResult(null);
+      setMated(false);
       sdk.gameplayStart();
     }
   }, [puzzle]);
 
   const solve = (finalStats) => {
     const stars = starsFor(finalStats);
-    setResult({ stars });
+    setMated(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setResult({ stars }), prefersReducedMotion() ? 0 : CHECKMATE_BANNER_MS);
     sdk.gameplayStop();
     sdk.happytime();
     onSolved(stars);
@@ -128,7 +138,7 @@ const PuzzleScreen = ({
   const hintMoveNow = hintStage > 0 && !replying && !result ? hintFor(session) : null;
   const hint = hintMoveNow ? { from: hintMoveNow.from, to: hintStage === 2 ? hintMoveNow.to : undefined } : null;
   const side = t(session.player);
-  const canPlay = !replying && !result;
+  const canPlay = !replying && !result && !mated;
   const status = replying ? t('replying') : t('movesLeft', { n: session.movesLeft });
 
   return (
@@ -142,7 +152,9 @@ const PuzzleScreen = ({
           onMove={handleMove}
           hint={hint}
           onSelect={() => tutorial && tutorialStep === 1 && setTutorialStep(2)}
+          mated={mated}
         />
+        {mated && !result && <p className="cg-mate-banner" data-testid="mate-banner" aria-hidden="true">{t('solvedTitle')}</p>}
       </section>
       <aside className="cg-panel">
         <div className="cg-panel-head">
@@ -151,6 +163,7 @@ const PuzzleScreen = ({
         </div>
         <p className="cg-task" data-testid="puzzle-task">{t('toMove', { side, n: puzzle.mateIn })}</p>
         <p className="cg-status" data-testid="puzzle-status">{status}</p>
+        {pathMap}
         {message && <p className={`cg-message ${message.kind}`} role="status">{message.text}</p>}
         {tutorial && !result && (
           <div className="cg-tutorial" data-testid="tutorial">
@@ -171,8 +184,11 @@ const PuzzleScreen = ({
           <div className="cg-card cg-result">
             <h2>{t('solvedTitle')}</h2>
             <p className="cg-result-stars" aria-label={`${result.stars}/3`}>
-              {[1, 2, 3].map((n) => <span key={n} className={n <= result.stars ? 'on' : ''}>★</span>)}
+              {[1, 2, 3].map((n) => (
+                <span key={n} className={n <= result.stars ? 'on' : ''} style={{ animationDelay: `${n * 0.18}s` }}>★</span>
+              ))}
             </p>
+            <p className="cg-result-score">{t('starsEarned', { n: result.stars })}</p>
             <p>{t('solvedBody')}</p>
             <div className="cg-actions column">
               {hasNext && <button type="button" className="cg-btn primary" data-testid="next" onClick={onNext}>{t('next')}</button>}

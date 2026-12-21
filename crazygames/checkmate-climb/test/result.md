@@ -1,17 +1,17 @@
 # checkmate-climb verification
 
-Run at: 2026-12-21T17:57:53.684Z
+Run at: 2026-12-21T21:35:37.885Z
 Result: 65/65 passed
 
 - PASS zip has index.html at its root
-- PASS zip within CrazyGames limits (<=1500 files, <=250 MB) — 7 files, 259 KB
+- PASS zip within CrazyGames limits (<=1500 files, <=250 MB) — 7 files, 267 KB
 - PASS index.html only uses relative paths (plus the SDK)
 - PASS SDK runs in local mode
 - PASS new player lands in the first puzzle with zero clicks
 - PASS English text for an en-US locale — White to move: mate in 1
 - PASS in-play tutorial shown with a skip button
 - PASS gameplay start sent when the first puzzle opens
-- PASS initial download before gameplay start <= 20 MB — 279 KB
+- PASS initial download before gameplay start <= 20 MB — 287 KB
 - PASS tutorial advances after selecting a piece — Dots show where it can go. Pick a square to move.
 
 Skip tutorial
@@ -19,7 +19,7 @@ Skip tutorial
 - PASS happytime sent on a solve
 - PASS gameplay stop sent on the result card
 - PASS audio is running after play
-- PASS no midgame ad within 3 minutes of the last ad — 4.2s gameplay start
+- PASS no midgame ad within 3 minutes of the last ad — 2.9s gameplay start
 - PASS H key shows a hint (from square highlighted) — Hint (3)
 - PASS keyboard (arrows + Enter) solves puzzle 2
 - PASS Next after 3+ minutes requests a midgame ad
@@ -75,25 +75,25 @@ Blocked external requests: 0
 Page errors: 0
 Console errors: 0
 Browser: playwright-chromium
-Initial download before first gameplay start: game files 249.2 KB in 4 requests, SDK 29.4 KB
+Initial download before first gameplay start: game files 257.1 KB in 4 requests, SDK 29.4 KB
 SDK events (desktop run):
-  - 1.0s game loading start
-  - 1.0s game loading stop
-  - 1.1s gameplay start
-  - 3.6s gameplay stop
-  - 3.6s happytime
-  - 4.2s gameplay start
-  - 10.6s gameplay stop
-  - 10.6s happytime
-  - 11.0s midgame ad
-  - 16.0s gameplay start
-  - 17.8s rewarded ad
-  - 23.6s gameplay stop
-  - 23.6s happytime
-  - 25.4s gameplay start
-  - 26.9s rewarded ad
-  - 34.2s gameplay stop
-  - 35.7s midgame ad
-  - 40.6s gameplay start
-  - 41.6s game loading start
-  - 41.6s game loading stop
+  - 0.4s game loading start
+  - 0.4s game loading stop
+  - 0.5s gameplay start
+  - 1.5s gameplay stop
+  - 1.5s happytime
+  - 2.9s gameplay start
+  - 4.2s gameplay stop
+  - 4.2s happytime
+  - 5.6s midgame ad
+  - 10.6s gameplay start
+  - 11.4s rewarded ad
+  - 16.8s gameplay stop
+  - 16.8s happytime
+  - 19.1s gameplay start
+  - 19.7s rewarded ad
+  - 25.5s gameplay stop
+  - 26.0s midgame ad
+  - 31.0s gameplay start
+  - 31.3s game loading start
+  - 31.3s game loading stop
